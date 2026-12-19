@@ -66,7 +66,7 @@ public class CRItems {
     public static final TagKey<Item> CONDUCTOR_CAPS = CRTags.AllItemTags.CONDUCTOR_CAPS.tag;
 
     public static TagKey<Item> makeItemTag(String mod, String path) {
-        return TagKey.create(Registries.ITEM, new ResourceLocation(mod, path));
+        return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(mod, path));
     }
 
     private static ItemBuilder<? extends Item, ?> makeMinecart(String name, AbstractMinecart.Type type) {
@@ -128,6 +128,7 @@ public class CRItems {
                 .model(((dataGenContext, itemModelProvider) -> itemModelProvider.withExistingParent(colorReg + "_conductor_cap", itemModelProvider.modLoc("item/conductor_cap"))
                     .texture("cap", itemModelProvider.modLoc("entity/caps/" + colorReg + "_conductor_cap"))))
                 .lang(colorName + " Conductor's Cap")
+                .onRegisterAfter(net.minecraft.core.registries.Registries.ITEM, item -> com.simibubi.create.foundation.item.ItemDescription.useKey(item, "item.railways.conductor_cap"))
                 .tag(CONDUCTOR_CAPS)
                 .properties(p -> p.stacksTo(1))
                 .recipe((ctx, prov)-> ShapelessRecipeBuilder.shapeless(RecipeCategory.COMBAT, ctx.get()) // combat because of armor

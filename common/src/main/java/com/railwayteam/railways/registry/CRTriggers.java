@@ -18,28 +18,27 @@
 
 package com.railwayteam.railways.registry;
 
-import com.railwayteam.railways.registry.advancement.CriterionTriggerBase;
+import com.railwayteam.railways.Railways;
 import com.railwayteam.railways.registry.advancement.SimpleRailwaysTrigger;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 
-import java.util.LinkedList;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class CRTriggers {
 
-	private static final List<CriterionTriggerBase<?>> triggers = new LinkedList<>();
+	private static final Map<ResourceLocation, SimpleRailwaysTrigger> triggers = new LinkedHashMap<>();
 
 	public static SimpleRailwaysTrigger addSimple(String id) {
-		return add(new SimpleRailwaysTrigger(id));
-	}
-
-	private static <T extends CriterionTriggerBase<?>> T add(T instance) {
-		triggers.add(instance);
-		return instance;
+		SimpleRailwaysTrigger trigger = new SimpleRailwaysTrigger();
+		if (triggers.putIfAbsent(Railways.asResource(id), trigger) != null)
+			throw new IllegalStateException("Duplicate trigger " + id);
+		return trigger;
 	}
 
 	public static void register() {
-		triggers.forEach(CriteriaTriggers::register);
+		triggers.forEach((id, trigger) -> Registry.register(BuiltInRegistries.TRIGGER_TYPES, id, trigger));
 	}
-
 }

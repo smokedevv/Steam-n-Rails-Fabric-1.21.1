@@ -27,6 +27,7 @@ import com.simibubi.create.content.trains.RailwaySavedData;
 import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.graph.DimensionPalette;
+import net.minecraft.world.level.Level;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -37,12 +38,12 @@ public class MixinGlobalRailwayManager {
     @Shadow private RailwaySavedData savedData;
 
     @WrapOperation(method = "tickTrains", at = @At(value = "FIELD", target = "Lcom/simibubi/create/content/trains/entity/Train;invalid:Z", opcode = Opcodes.GETFIELD))
-    private boolean removeShadowTrains(Train instance, Operation<Boolean> original) {
+    private boolean removeShadowTrains(Train instance, Operation<Boolean> original, Level level) {
         if (instance instanceof IShadowTrain shadowTrain && shadowTrain.railways$isShadow()) {
             // write all carriages to store their entities
             DimensionPalette dimensions = new DimensionPalette();
             for (Carriage carriage : instance.carriages) {
-                carriage.write(dimensions);
+                carriage.write(dimensions, level.registryAccess());
             }
             ((RailwaySavedDataDuck) savedData).railway$getShadowTrains().put(instance.id, instance);
             ((RailwaySavedDataDuck) savedData).railways$getShadowKeys().put(shadowTrain.railways$getShadowKey(), instance.id);

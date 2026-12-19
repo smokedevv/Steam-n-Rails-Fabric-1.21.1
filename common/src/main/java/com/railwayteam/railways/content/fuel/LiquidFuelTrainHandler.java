@@ -26,8 +26,12 @@ import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.world.level.material.Fluid;
 
 public class LiquidFuelTrainHandler {
+    public record Dose(int ticks, float speedMultiplier, float accelerationMultiplier) {
+        public static final Dose EMPTY = new Dose(0, 1, 1);
+    }
+
     @ExpectPlatform
-    public static int handleFuelDraining(MountedFluidStorageWrapper fluidFuels) {
+    public static Dose handleFuelDraining(MountedFluidStorageWrapper fluidFuels) {
         throw new AssertionError();
     }
 
@@ -55,7 +59,7 @@ public class LiquidFuelTrainHandler {
         LiquidFuelType fuelType = getType(fluid);
 
         if (fuelType != null) {
-            return true;
+            return !fuelType.getInvalid() && fuelType.getFuelTicks() > 0;
         } else {
             return PlatformAbstractionHelper.getBurnTime(fluid.getBucket()) > 0;
         }
@@ -67,10 +71,10 @@ public class LiquidFuelTrainHandler {
     }
 
     public static LiquidFuelType getType(Fluid fluid) {
-        LiquidFuelType fuelType = LiquidFuelManager.isInTag(fluid);
+        LiquidFuelType fuelType = LiquidFuelManager.getTypeForFluid(fluid);
 
         if (fuelType == null) {
-            fuelType = LiquidFuelManager.getTypeForFluid(fluid);
+            fuelType = LiquidFuelManager.isInTag(fluid);
         }
 
         return fuelType;

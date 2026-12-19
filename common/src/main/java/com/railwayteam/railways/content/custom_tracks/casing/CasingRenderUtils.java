@@ -27,6 +27,7 @@ import com.railwayteam.railways.registry.CRBlockPartials;
 import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.BezierConnection.SegmentAngles;
 import com.simibubi.create.content.trains.track.TrackMaterial.TrackType;
+import dev.engine_room.flywheel.api.instance.Instancer;
 import dev.engine_room.flywheel.api.instance.InstancerProvider;
 import dev.engine_room.flywheel.api.material.CardinalLightingMode;
 import dev.engine_room.flywheel.lib.instance.InstanceTypes;
@@ -190,10 +191,10 @@ public abstract class CasingRenderUtils {
         return positions;
     }
 
-    public static TransformedInstance makeCasingInstance(PartialModel baseModel, Block casingBlock, InstancerProvider instancerProvider) {
+    public static Instancer<TransformedInstance> casingInstancer(PartialModel baseModel, Block casingBlock, InstancerProvider instancerProvider) {
         PartialModel texturedPartial = reTexture(baseModel, casingBlock);
         SimpleModel model = flywheelModels.computeIfAbsent(texturedPartial, partial ->
-            BakedModelBuilder.create(partial.get())
+            new BakedModelBuilder(partial.get())
                 .materialFunc((renderType, shaded) ->
                     SimpleMaterial.builderOf(ModelUtil.getMaterial(RenderType.cutoutMipped(), shaded))
                         .light(LightShaders.FLAT)
@@ -202,7 +203,6 @@ public abstract class CasingRenderUtils {
                 )
                 .build()
         );
-        return instancerProvider.instancer(InstanceTypes.TRANSFORMED, model)
-            .createInstance();
+        return instancerProvider.instancer(InstanceTypes.TRANSFORMED, model);
     }
 }

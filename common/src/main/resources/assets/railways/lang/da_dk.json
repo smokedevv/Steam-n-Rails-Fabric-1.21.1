@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "Udskilt fra %s",
   "block.railways.conductor_whistle": "Fløjte",
   "entity.railways.conductor": "Lokomotivfører"
 }

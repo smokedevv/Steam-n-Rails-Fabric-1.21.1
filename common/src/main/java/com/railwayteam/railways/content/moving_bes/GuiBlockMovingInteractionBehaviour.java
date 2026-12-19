@@ -24,6 +24,7 @@ import com.simibubi.create.content.contraptions.Contraption;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.BlockHitResult;
@@ -32,17 +33,18 @@ import net.minecraft.world.phys.Vec3;
 public class GuiBlockMovingInteractionBehaviour extends MovingInteractionBehaviour {
     @Override
     public boolean handlePlayerInteraction(Player player, InteractionHand activeHand, BlockPos localPos, AbstractContraptionEntity contraptionEntity) {
-        if (player.level.isClientSide())
+        if (player.level().isClientSide())
             return true;
 
         Contraption contraption = contraptionEntity.getContraption();
         StructureTemplate.StructureBlockInfo info = contraption.getBlocks().get(localPos);
 
-        info.state.use(new GuiBlockContraptionWorld(player.level, contraption, localPos),
-                player,
-                activeHand,
-                new BlockHitResult(Vec3.atCenterOf(localPos), Direction.DOWN, localPos, false)
-        );
+        if (info == null) return false;
+        GuiBlockContraptionWorld world = new GuiBlockContraptionWorld(player.level(), contraption, localPos);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(localPos), Direction.DOWN, localPos, false);
+        ItemInteractionResult result = info.state().useItemOn(player.getItemInHand(activeHand), world, player, activeHand, hit);
+        if (result == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION && activeHand == InteractionHand.MAIN_HAND)
+            info.state().useWithoutItem(world, player, hit);
 
         return true;
     }

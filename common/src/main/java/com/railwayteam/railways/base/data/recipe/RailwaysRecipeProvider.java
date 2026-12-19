@@ -24,17 +24,24 @@ import com.railwayteam.railways.content.buffer.single_deco.LinkPinBlock;
 import com.railwayteam.railways.content.palettes.PalettesColor;
 import com.railwayteam.railways.content.palettes.painting.PaintFluid;
 import com.railwayteam.railways.multiloader.CommonTags;
-import com.railwayteam.railways.multiloader.fluid.MultiloaderFluidStack;
+import com.railwayteam.railways.multiloader.fluid.FluidUnits;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
+import com.simibubi.create.foundation.transfer.fluid.FluidStack;
 import com.railwayteam.railways.registry.CRBlocks;
 import com.railwayteam.railways.registry.CRFluids;
 import com.railwayteam.railways.registry.CRItems;
 import com.railwayteam.railways.registry.CRTags;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllItems;
-import com.simibubi.create.foundation.fluid.FluidIngredient;
+import com.simibubi.create.foundation.transfer.fluid.crafting.SizedFluidIngredient;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
-import net.minecraft.data.recipes.FinishedRecipe;
+import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.CachedOutput;
+import net.minecraft.data.DataProvider;
+import net.minecraft.data.registries.VanillaRegistries;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -49,19 +56,29 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
-public abstract class RailwaysRecipeProvider extends RecipeProvider {
+
+public abstract class RailwaysRecipeProvider implements DataProvider {
+    private final PackOutput output;
 
     protected final List<GeneratedRecipe> all = new ArrayList<>();
 
     public RailwaysRecipeProvider(PackOutput pOutput) {
-        super(pOutput);
+        this.output = pOutput;
     }
 
 
     @Override
-    public void buildRecipes(@NotNull Consumer<FinishedRecipe> finishedRecipeConsumer) {
+    public CompletableFuture<?> run(CachedOutput cache) {
+        return new RecipeProvider(output, CompletableFuture.completedFuture(VanillaRegistries.createLookup())) {
+            @Override
+            public void buildRecipes(RecipeOutput recipes) {
+                RailwaysRecipeProvider.this.buildRecipes(recipes);
+            }
+        }.run(cache);
+    }
+
+    public void buildRecipes(@NotNull RecipeOutput finishedRecipeConsumer) {
         all.forEach(c -> c.register(finishedRecipeConsumer));
         Railways.LOGGER.info(getName() + " registered " + all.size() + " recipe" + (all.size() == 1 ? "" : "s"));
     }
@@ -73,7 +90,7 @@ public abstract class RailwaysRecipeProvider extends RecipeProvider {
 
     @FunctionalInterface
     public interface GeneratedRecipe {
-        void register(Consumer<FinishedRecipe> consumer);
+        void register(RecipeOutput consumer);
     }
 
     @SuppressWarnings("SameReturnValue")
@@ -111,7 +128,7 @@ public abstract class RailwaysRecipeProvider extends RecipeProvider {
         }
 
         public static TagKey<Item> fence() {
-            return TagKey.create(Registries.ITEM, new ResourceLocation("minecraft:fences"));
+            return TagKey.create(Registries.ITEM, ResourceLocation.parse("minecraft:fences"));
         }
 
         public static ItemLike campfire() {
@@ -204,12 +221,14 @@ public abstract class RailwaysRecipeProvider extends RecipeProvider {
             return CRTags.AllItemTags.BINDING_AGENTS.tag;
         }
 
-        public static FluidIngredient palettesPaint(@NotNull PalettesColor color, long amount) {
-            return MultiloaderFluidStack.create(
-                CRFluids.PAINT.get(),
-                amount,
-                PaintFluid.setColor(new CompoundTag(), color)
-            ).asFluidIngredient();
+        public static SizedFluidIngredient palettesPaint(@NotNull PalettesColor color, long amount) {
+            return SizedFluidIngredient.of(paintStack(color, amount));
+        }
+
+        public static FluidStack paintStack(PalettesColor color, long amount) {
+            FluidStack stack = new FluidStack(CRFluids.PAINT.get(), Math.toIntExact(amount * 1000 / FluidUnits.bucket()));
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(PaintFluid.setColor(new CompoundTag(), color)));
+            return stack;
         }
 
         public static TagKey<Item> brassIngot() {

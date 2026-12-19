@@ -1,0 +1,117 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+// Convert the shared 1.20 datagen output only for the Fabric 1.21.1 build.
+class RailwaysDataReader extends FilterReader {
+    RailwaysDataReader(Reader input) {
+        super(new StringReader(convert(new JsonSlurper().parse(input))))
+    }
+
+    static String convert(Map data) {
+        if (data.type == 'minecraft:block') {
+            // Compatibility tracks only exist when their material mod is loaded.
+            def id = data.random_sequence
+            if (id?.startsWith('railways:blocks/track_') && !data['fabric:load_conditions']) {
+                data['fabric:load_conditions'] = [['condition':'fabric:registry_contains',
+                    registry:'minecraft:item', values:[id.replace(':blocks/', ':')]]]
+            }
+            data.pools?.each { pool ->
+                pool.conditions?.each { condition ->
+                    def predicate = condition.predicate
+                    if (predicate?.enchantments) {
+                        def entries = predicate.remove('enchantments')
+                        entries.each { it.enchantments = it.remove('enchantment') }
+                        predicate.predicates = ['minecraft:enchantments': entries]
+                    }
+                }
+            }
+        } else if (data.criteria) {
+            stack(data.display?.icon)
+            data.criteria.values().each { criterion ->
+                criterion.conditions?.items?.each {
+                    if (it.tag) it.items = '#' + it.remove('tag')
+                }
+            }
+        } else if (data.type) {
+            recipe(data)
+        } else if (data.values) {
+            // Preserve optional legacy tags, adding Fabric conventional tags v2.
+            def additions = []
+            data.values.each { entry ->
+                if (entry instanceof Map && entry.id.startsWith('#forge:')) {
+                    def tag = entry.id.substring(7)
+                    if (tag == 'glass/colorless') tag = 'glass_blocks/colorless'
+                    def id = '#c:' + tag
+                    if (!data.values.any { it instanceof Map && it.id == id })
+                        additions << [id:id, required:false]
+                }
+            }
+            data.values.addAll(additions)
+        }
+        return JsonOutput.toJson(data)
+    }
+
+    static void stack(Map value) {
+        if (value?.item) value.id = value.remove('item')
+    }
+
+    static void recipe(Map data) {
+        if (data.result instanceof String) {
+            data.result = [id:data.result, count:data.remove('count')]
+        } else {
+            stack(data.result)
+        }
+        if (data.containsKey('acceptMirrored')) data.accept_mirrored = data.remove('acceptMirrored')
+        if (data.heatRequirement) data.heat_requirement = data.remove('heatRequirement')
+        if (data.transitionalItem) {
+            data.transitional_item = data.remove('transitionalItem')
+            stack(data.transitional_item)
+        }
+        if (data['fabric:load_conditions']) data.remove('conditions')
+        data.sequence?.each { recipe(it) }
+        data.results?.each {
+            stack(it)
+            if (it.fluid) fluid(it, true)
+        }
+        data.ingredients?.each { ingredient ->
+            def choices = ingredient instanceof List ? ingredient : [ingredient]
+            choices.each {
+                if (it.tag?.startsWith('forge:')) it.tag = it.tag.replace('forge:', 'c:')
+                if (it.fluid || it.fluidTag) fluid(it, false)
+            }
+        }
+    }
+
+    static void fluid(Map value, boolean output) {
+        // The Create 6 Fabric codec uses millibuckets, not Fabric droplets.
+        value.amount = (value.remove('railways:amount') * 1000).intdiv(value.remove('railways:amount:unit'))
+        if (value.fluidTag) {
+            value.type = 'create:tag'
+            value.tag = value.remove('fluidTag')
+            return
+        }
+        def nbt = value.remove('nbt')
+        def color = nbt instanceof Map ? nbt.Color : (nbt =~ /Color:"([a-z_]+)"/)[0][1]
+        value.components = ['minecraft:custom_data':[Color:color]]
+        if (output) value.id = value.remove('fluid')
+        else {
+            value.type = 'create:components'
+            value.fluids = value.remove('fluid')
+        }
+    }
+}
+
+tasks.named('processResources') {
+    filteringCharset = 'UTF-8'
+    filesMatching('data/**') { details ->
+        def parts = details.path.split('/')
+        def index = parts[2] == 'tags' ? 3 : 2
+        def names = [recipes:'recipe', advancements:'advancement', loot_tables:'loot_table',
+                     structures:'structure', blocks:'block', items:'item', entity_types:'entity_type', fluids:'fluid']
+        if (names[parts[index]]) {
+            parts[index] = names[parts[index]]
+            details.path = parts.join('/')
+            if (details.name.endsWith('.json')) details.filter(RailwaysDataReader)
+        }
+    }
+}

@@ -18,6 +18,7 @@
 
 package com.railwayteam.railways.content.palettes.doors;
 
+import net.minecraft.world.ItemInteractionResult;
 import com.railwayteam.railways.content.palettes.PalettesColor;
 import com.railwayteam.railways.registry.CRBlockSetTypes;
 import com.railwayteam.railways.util.EntityUtils;
@@ -84,11 +85,11 @@ public class PalettesSlidingDoorBlock extends SlidingDoorBlock implements IWrenc
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    public ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack usedStack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (EntityUtils.isHolding(player, AllItems.WRENCH::isIn)) {
-            return InteractionResult.PASS;
+            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         }
-        return super.use(state, level, pos, player, hand, hit);
+        return super.useItemOn(usedStack, state, level, pos, player, hand, hit);
     }
 
     @Override

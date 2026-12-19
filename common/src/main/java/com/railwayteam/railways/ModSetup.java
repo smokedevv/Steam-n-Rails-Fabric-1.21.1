@@ -18,6 +18,9 @@
 
 package com.railwayteam.railways;
 
+import com.railwayteam.railways.content.conductor.remote_lens.ResetRemoteLensRecipe;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import com.railwayteam.railways.compat.tracks.mods.*;
 import com.railwayteam.railways.content.custom_tracks.casing.CasingCollisionUtils;
 import com.railwayteam.railways.registry.*;
@@ -47,6 +50,8 @@ public class ModSetup {
     CRBogeyStyles.register();
     CRCreativeModeTabs.register();
     CRItems.register();
+    Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, Railways.asResource("reset_remote_lens"),
+        ResetRemoteLensRecipe.SERIALIZER);
     CRFluids.register();
     CRSpriteShifts.register();
     CRDisplaySources.register();

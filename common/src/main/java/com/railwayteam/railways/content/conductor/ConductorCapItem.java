@@ -23,7 +23,11 @@ import com.simibubi.create.AllBlocks;
 import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvent;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ArmorItem;
@@ -34,18 +38,22 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nonnull;
 import java.util.Locale;
 
 public abstract class ConductorCapItem extends ArmorItem {
+  private static final Holder<ArmorMaterial> MATERIAL = Registry.registerForHolder(
+      BuiltInRegistries.ARMOR_MATERIAL, Railways.asResource("conductor_cap"),
+      new ArmorMaterial(Map.of(Type.HELMET, 0), 0, SoundEvents.ARMOR_EQUIP_LEATHER,
+          () -> Ingredient.EMPTY, List.of(), 0, 0));
+
   public final DyeColor color;
   public final ResourceLocation textureId;
   public final String textureStr;
 
   protected ConductorCapItem(Properties props, DyeColor color) {
-    super(new ConductorArmorMaterial(), Type.HELMET, props);
+    super(MATERIAL, Type.HELMET, props.stacksTo(1));
     this.color  = color;
     String colorName = color.getName().toLowerCase(Locale.ROOT);
     this.textureId = Railways.asResource("textures/entity/caps/%s_conductor_cap.png".formatted(colorName));
@@ -69,56 +77,17 @@ public abstract class ConductorCapItem extends ArmorItem {
     if (isCasing(level, pos)) {
       if (level.isClientSide)
         return InteractionResult.SUCCESS;
-      level.removeBlock(pos, false);
-      ConductorEntity.spawn(level, pos, ctx.getItemInHand().copy());
-      if (ctx.getPlayer() != null && !ctx.getPlayer().isCreative()) {
-        ctx.getItemInHand().shrink(1);
-        return InteractionResult.CONSUME;
+      BlockState casing = level.getBlockState(pos);
+      if (!level.removeBlock(pos, false)) return InteractionResult.FAIL;
+      if (ConductorEntity.spawn(level, pos, ctx.getItemInHand()) == null) {
+        level.setBlockAndUpdate(pos, casing);
+        return InteractionResult.FAIL;
       }
-      return InteractionResult.SUCCESS;
+      if (ctx.getPlayer() == null || !ctx.getPlayer().isCreative())
+        ctx.getItemInHand().shrink(1);
+      return InteractionResult.CONSUME;
     }
     return super.useOn(ctx);
   }
 
-  static class ConductorArmorMaterial implements ArmorMaterial {
-    @Override
-    public int getDurabilityForType(@NotNull Type type) {
-      return 0;
-    }
-
-    @Override
-    public int getDefenseForType(@NotNull Type type) {
-      return 0;
-    }
-
-    @Override
-    public int getEnchantmentValue() {
-      return 0;
-    }
-
-    @Override
-    public @NotNull SoundEvent getEquipSound() {
-      return SoundEvents.ARMOR_EQUIP_LEATHER;
-    }
-
-    @Override
-    public @NotNull Ingredient getRepairIngredient() {
-      return Ingredient.EMPTY;
-    }
-
-    @Override
-    public @NotNull String getName() {
-      return "conductor_cap";
-    }
-
-    @Override
-    public float getToughness() {
-      return 0;
-    }
-
-    @Override
-    public float getKnockbackResistance() {
-      return 0;
-    }
-  }
 }

@@ -72,8 +72,8 @@ public record SmokeEmissionParams(
             case OLD -> {
                 ParticleOptions particleType;
                 if (color != null) {
-                    float[] c = color.getTextureDiffuseColors();
-                    particleType = new SmokeParticleData(stationary, c[0], c[1], c[2]);
+                    int c = color.getTextureDiffuseColor();
+                    particleType = new SmokeParticleData(stationary, ((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f);
                 } else {
                     particleType = new SmokeParticleData(stationary);
                 }

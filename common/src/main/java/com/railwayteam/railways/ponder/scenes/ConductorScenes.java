@@ -18,7 +18,7 @@
 
 package com.railwayteam.railways.ponder.scenes;
 
-import com.mojang.authlib.GameProfile;
+import com.mojang.authlib.properties.PropertyMap;
 import com.railwayteam.railways.content.conductor.ConductorEntity;
 import com.railwayteam.railways.registry.CREntities;
 import com.railwayteam.railways.registry.CRItems;
@@ -34,8 +34,8 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Rotations;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.WalkAnimationState;
@@ -44,24 +44,21 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.SkullBlockEntity;
+import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.piston.PistonHeadBlock;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.Optional;
 
 public class ConductorScenes {
 
   public static ElementLink<EntityElement> makePlayerStand(SceneBuilder scene, String playerName, int leatherColor, Vec3 pos) {
     ItemStack playerHead = new ItemStack(Items.PLAYER_HEAD);
-    GameProfile gameprofile = new GameProfile(null, playerName);
-    /*try {
-      Minecraft.getInstance().getSkinManager().registerSkins(gameprofile, null, false);
-    } catch (NullPointerException ignored) {}*/
-    SkullBlockEntity.updateGameprofile(gameprofile, (profile) -> {
-      CompoundTag itemTag = playerHead.getOrCreateTag();
-      itemTag.put("SkullOwner", NbtUtils.writeGameProfile(new CompoundTag(), profile));
-      playerHead.setTag(itemTag);
-    });
+    ResolvableProfile profile = new ResolvableProfile(Optional.of(playerName), Optional.empty(), new PropertyMap());
+    playerHead.set(DataComponents.PROFILE, profile);
+    profile.resolve().thenAcceptAsync(resolved -> playerHead.set(DataComponents.PROFILE, resolved), Minecraft.getInstance());
 
     ElementLink<EntityElement> player = scene.world().createEntity(w -> {
       ArmorStand entity = EntityType.ARMOR_STAND.create(w);
@@ -80,20 +77,16 @@ public class ConductorScenes {
       return entity;
     });
 
-    scene.world().modifyEntity(player, entity -> {
+    scene.world().modifyEntity(player, target -> {
+      if (!(target instanceof ArmorStand entity)) return;
       entity.setItemSlot(EquipmentSlot.HEAD, playerHead);
-      CompoundTag leatherTag = new CompoundTag();
-      {
-        CompoundTag displayTag = new CompoundTag();
-        displayTag.putInt("color", leatherColor);
-        leatherTag.put("display", displayTag);
-      }
+      DyedItemColor color = new DyedItemColor(leatherColor, true);
       ItemStack chestplate = new ItemStack(Items.LEATHER_CHESTPLATE);
       ItemStack leggings = new ItemStack(Items.LEATHER_LEGGINGS);
       ItemStack boots = new ItemStack(Items.LEATHER_BOOTS);
-      chestplate.setTag(leatherTag);
-      leggings.setTag(leatherTag);
-      boots.setTag(leatherTag);
+      chestplate.set(DataComponents.DYED_COLOR, color);
+      leggings.set(DataComponents.DYED_COLOR, color);
+      boots.set(DataComponents.DYED_COLOR, color);
       entity.setItemSlot(EquipmentSlot.CHEST, chestplate);
       entity.setItemSlot(EquipmentSlot.LEGS, leggings);
       entity.setItemSlot(EquipmentSlot.FEET, boots);
@@ -298,7 +291,8 @@ public class ConductorScenes {
 
     scene.idle(10);
 
-    scene.world().modifyEntity(player, entity -> {
+    scene.world().modifyEntity(player, target -> {
+      if (!(target instanceof ArmorStand entity)) return;
       entity.setItemSlot(EquipmentSlot.HEAD, CRItems.ITEM_CONDUCTOR_CAP.get(DyeColor.RED).asStack());
     });
 

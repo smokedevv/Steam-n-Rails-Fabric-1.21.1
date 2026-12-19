@@ -21,11 +21,13 @@ package com.railwayteam.railways.base.data;
 import com.railwayteam.railways.registry.CREntities;
 import com.simibubi.create.api.data.TrainHatInfoProvider;
 import net.minecraft.data.PackOutput;
+import net.minecraft.data.registries.VanillaRegistries;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.world.phys.Vec3;
 
 public class RailwaysHatOffsetGenerator extends TrainHatInfoProvider {
     public RailwaysHatOffsetGenerator(PackOutput output) {
-        super(output);
+        super(output, CompletableFuture.completedFuture(VanillaRegistries.createLookup()));
     }
     
     @Override

@@ -20,25 +20,32 @@ package com.railwayteam.railways.mixin;
 
 import com.railwayteam.railways.mixin_interfaces.IHandcarTrain;
 import com.simibubi.create.content.trains.entity.Train;
-import com.simibubi.create.content.trains.entity.TrainPacket;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(value = TrainPacket.class, priority = 523) // random priority to ensure consistent order if another mod changes packets as well
-public class MixinTrainPacket {
-    @Shadow(remap = false) Train train;
+@Mixin(value = Train.class, priority = 523, remap = false)
+public abstract class MixinTrainPacket {
+    @Shadow @Final @Mutable
+    public static StreamCodec<RegistryFriendlyByteBuf, Train> STREAM_CODEC;
 
-    @Inject(method = "write", at = @At(value = "RETURN", ordinal = 1))
-    private void writeHandcarStatus(FriendlyByteBuf buffer, CallbackInfo ci) {
-        buffer.writeBoolean(((IHandcarTrain) train).railways$isHandcar());
-    }
-
-    @Inject(method = "<init>(Lnet/minecraft/network/FriendlyByteBuf;)V", at = @At(value = "RETURN", ordinal = 1))
-    private void readHandcarStatus(FriendlyByteBuf buffer, CallbackInfo ci) {
-        ((IHandcarTrain) train).railways$setHandcar(buffer.readBoolean());
+    // Both AddTrainPacket and shadow restoration derive their wire format from this codec.
+    @Inject(method = "<clinit>", at = @At("RETURN"))
+    private static void railways$syncHandcarStatus(CallbackInfo ci) {
+        var original = STREAM_CODEC;
+        STREAM_CODEC = StreamCodec.of((buffer, train) -> {
+            original.encode(buffer, train);
+            buffer.writeBoolean(((IHandcarTrain) train).railways$isHandcar());
+        }, buffer -> {
+            Train train = original.decode(buffer);
+            ((IHandcarTrain) train).railways$setHandcar(buffer.readBoolean());
+            return train;
+        });
     }
 }

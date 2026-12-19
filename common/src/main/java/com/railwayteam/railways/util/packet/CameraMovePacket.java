@@ -25,7 +25,7 @@ import com.railwayteam.railways.multiloader.C2SPacket;
 import com.railwayteam.railways.multiloader.S2CPacket;
 import com.railwayteam.railways.registry.CRPackets;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -53,15 +53,15 @@ public class CameraMovePacket implements C2SPacket, S2CPacket {
         this.packet = packet;
     }
     
-    public CameraMovePacket(FriendlyByteBuf buf) {
+    public CameraMovePacket(RegistryFriendlyByteBuf buf) {
         this.id = buf.readVarInt();
-        this.packet = ServerboundMovePlayerPacket.PosRot.read(buf);
+        this.packet = ServerboundMovePlayerPacket.PosRot.STREAM_CODEC.decode(buf);
     }
 
     @Override
-    public void write(FriendlyByteBuf buffer) {
+    public void write(RegistryFriendlyByteBuf buffer) {
         buffer.writeVarInt(id);
-        packet.write(buffer);
+        ServerboundMovePlayerPacket.PosRot.STREAM_CODEC.encode(buffer, packet);
     }
 
     @Override
@@ -76,7 +76,7 @@ public class CameraMovePacket implements C2SPacket, S2CPacket {
                 conductor.setPos(d0, d1, d2);
                 float f = Mth.wrapDegrees(packet.getYRot(conductor.getYRot()));
                 float f1 = Mth.wrapDegrees(packet.getXRot(conductor.getXRot()));
-                conductor.lerpTo(d0, d1, d2, f, f1, 3, true);
+                conductor.lerpTo(d0, d1, d2, f, f1, 3);
                 conductor.setOnGround(packet.isOnGround());
             }
         }
@@ -121,12 +121,12 @@ public class CameraMovePacket implements C2SPacket, S2CPacket {
 
     @Override
     public void handle(ServerPlayer sender1) {
-        if (sender1.level.getEntity(id) instanceof ConductorEntity conductor && sender1.getCamera() == conductor) {
+        if (sender1.level().getEntity(id) instanceof ConductorEntity conductor && sender1.getCamera() == conductor) {
             if (containsInvalidValues(packet.getX(0.0), packet.getY(0.0), packet.getZ(0.0), packet.getYRot(0.0f), packet.getXRot(0.0f))) {
                 sender1.connection.disconnect(Component.translatable("multiplayer.disconnect.invalid_player_movement"));
                 return;
             }
-            if (!(conductor.level instanceof ServerLevel serverLevel))
+            if (!(conductor.level() instanceof ServerLevel serverLevel))
                 return;
             double d = clampHorizontal(packet.getX(conductor.getX()));
             double e = clampVertical(packet.getY(conductor.getY()));

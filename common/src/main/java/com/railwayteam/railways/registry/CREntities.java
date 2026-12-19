@@ -24,7 +24,6 @@ import com.railwayteam.railways.content.conductor.ConductorRenderer;
 import com.railwayteam.railways.content.minecarts.MinecartJukebox;
 import com.railwayteam.railways.content.minecarts.MinecartWorkbench;
 import com.railwayteam.railways.multiloader.EntityTypeConfigurator;
-import com.simibubi.create.AllItems;
 import com.simibubi.create.foundation.data.CreateRegistrate;
 import com.tterrag.registrate.util.entry.EntityEntry;
 import com.tterrag.registrate.util.nullness.NonNullConsumer;
@@ -37,12 +36,6 @@ import net.minecraft.client.renderer.entity.MinecartRenderer;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.vehicle.AbstractMinecart;
-import net.minecraft.world.level.storage.loot.LootPool;
-import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.entries.LootItem;
-import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
-import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
-import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
 
 import java.util.function.Consumer;
 
@@ -66,13 +59,7 @@ public class CREntities {
             .lang("Conductor")
             .properties(configure(c -> c.size(0.6f, 1.5f).fireImmune()))
             .tag(EntityTypeTags.FALL_DAMAGE_IMMUNE)
-            .loot((table, type) -> table.add(type, new LootTable.Builder().withPool(
-                    LootPool.lootPool()
-                            .setRolls(ConstantValue.exactly(1.0f))
-                            .add(LootItem.lootTableItem(AllItems.ANDESITE_ALLOY.get())
-                                    .apply(SetItemCountFunction.setCount(UniformGenerator.between(0.0f, 1.0f)))
-                            )
-            )))
+            // Create Fabric uses the bundled data/railways/loot_table/entities/conductor.json.
             .attributes(ConductorEntity::createAttributes)
             .register();
 

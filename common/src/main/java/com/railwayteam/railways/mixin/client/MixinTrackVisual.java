@@ -39,10 +39,8 @@ import dev.engine_room.flywheel.lib.transform.TransformStack;
 import dev.engine_room.flywheel.lib.visual.AbstractVisual;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.createmod.catnip.data.Iterate;
-import net.createmod.catnip.data.Pair;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -83,7 +81,7 @@ public abstract class MixinTrackVisual extends AbstractVisual implements BlockEn
     @Final
     protected BlockPos pos;
 
-    private final List<Pair<TransformedInstance, BlockPos>> casingData = new ArrayList<>();
+    @Unique private final List<TransformedInstance> casingData = new ArrayList<>();
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void onCtor(VisualizationContext context, TrackBlockEntity track, float partialTick, CallbackInfo ci) {
@@ -103,7 +101,7 @@ public abstract class MixinTrackVisual extends AbstractVisual implements BlockEn
 
     @Inject(method = "_delete", at = @At("HEAD"))
     private void railways$_delete(CallbackInfo ci) {
-        casingData.forEach((data) -> data.getFirst().delete());
+        casingData.forEach(TransformedInstance::delete);
         casingData.clear();
     }
 
@@ -152,22 +150,23 @@ public abstract class MixinTrackVisual extends AbstractVisual implements BlockEn
                 PartialModel rawCasingModel = spec.model;
                 CRBlockPartials.ModelTransform transform = spec.transform;
 
-                TransformedInstance casingInstance = CasingRenderUtils.makeCasingInstance(rawCasingModel, casingBlock, instancerProvider());
+                var instancer = CasingRenderUtils.casingInstancer(rawCasingModel, casingBlock, instancerProvider());
+                TransformedInstance casingInstance = instancer.createInstance();
                 casingInstance.setTransform(ms)
                     .rotateX(transform.rx())
                     .rotateY(transform.ry())
                     .rotateZ(transform.rz())
                     .translate(transform.x(), transform.y(), transform.z());
-                casingData.add(Pair.of(casingInstance, this.pos));
+                casingData.add(casingInstance);
 
                 for (CRBlockPartials.ModelTransform additionalTransform : spec.additionalTransforms) {
-                    TransformedInstance additionalInstance = CasingRenderUtils.makeCasingInstance(rawCasingModel, casingBlock, instancerProvider());
+                    TransformedInstance additionalInstance = instancer.createInstance();
                     additionalInstance.setTransform(ms)
                         .rotateX(additionalTransform.rx())
                         .rotateY(additionalTransform.ry())
                         .rotateZ(additionalTransform.rz())
                         .translate(additionalTransform.x(), additionalTransform.y(), additionalTransform.z());
-                    casingData.add(Pair.of(additionalInstance, this.pos.offset(Mth.floor(additionalTransform.x()), Mth.floor(additionalTransform.y()), Mth.floor(additionalTransform.z()))));
+                    casingData.add(additionalInstance);
                 }
                 ms.popPose();
             }
@@ -180,16 +179,17 @@ public abstract class MixinTrackVisual extends AbstractVisual implements BlockEn
                 if (casingBlock != null) {
                     int heightDiff = Math.abs(bc.bePositions.get(false).getY() - bc.bePositions.get(true).getY());
                     double shiftDown = ((IHasTrackCasing) bc).railways$isAlternate() && heightDiff > 0 ? -0.25 : 0;
+                    // Every segment on this connection uses the same model and material.
+                    var base = heightDiff == 0 ? CRBlockPartials.TRACK_CASING_FLAT : CRBlockPartials.TRACK_CASING_FLAT_THICK;
+                    var instancer = CasingRenderUtils.casingInstancer(base, casingBlock, instancerProvider());
                     if (heightDiff / bc.getLength() <= 4 / 30d) {
                         for (Vec3 pos : casingPositions(bc)) {
-                            TransformedInstance casingInstance = CasingRenderUtils.makeCasingInstance(heightDiff==0 ? CRBlockPartials.TRACK_CASING_FLAT :
-                                CRBlockPartials.TRACK_CASING_FLAT_THICK, casingBlock, instancerProvider());
+                            TransformedInstance casingInstance = instancer.createInstance();
                             casingInstance.setTransform(ms)
                                 .translate(0, shiftDown, 0)
                                 .translate(pos.x, pos.y, pos.z)
                                 .scale(1.001f);
-                            BlockPos relativePos = BlockPos.containing(this.pos.getX() + pos.x, this.pos.getY() + pos.y, this.pos.getZ() + pos.z);
-                            casingData.add(Pair.of(casingInstance, relativePos));
+                            casingData.add(casingInstance);
                         }
                     } else {
                         BezierConnection.SegmentAngles segments = bc.getBakedSegments();
@@ -197,15 +197,13 @@ public abstract class MixinTrackVisual extends AbstractVisual implements BlockEn
                         for (int i = 1; i < segments.length; i++) {
                             if (i % 2 == 0) continue;
 
-                            TransformedInstance casingInstance = CasingRenderUtils.makeCasingInstance(heightDiff==0 ? CRBlockPartials.TRACK_CASING_FLAT :
-                                CRBlockPartials.TRACK_CASING_FLAT_THICK, casingBlock, instancerProvider());
+                            TransformedInstance casingInstance = instancer.createInstance();
                             casingInstance.setTransform(ms)
                                 .mul(segments.tieTransform[i])
                                 .translate(0, (i % 4) * 0.001f, 0)
                                 .translate(0, shiftDown, 0)
                                 .scale(1.001f);
-                            BlockPos relativePos = segments.lightPosition[i].offset(this.pos);
-                            casingData.add(Pair.of(casingInstance, relativePos));
+                            casingData.add(casingInstance);
 
                             TrackType trackType = bc.getMaterial().trackType;
                             if (trackType == WIDE_GAUGE) {
@@ -213,28 +211,24 @@ public abstract class MixinTrackVisual extends AbstractVisual implements BlockEn
                                     for (boolean inner : Iterate.trueAndFalse) {
                                         PoseStack.Pose transform = segments.railTransforms[i].get(first);
 
-                                        TransformedInstance casingInstance2 = CasingRenderUtils.makeCasingInstance(heightDiff == 0 ? CRBlockPartials.TRACK_CASING_FLAT :
-                                            CRBlockPartials.TRACK_CASING_FLAT_THICK, casingBlock, instancerProvider());
+                                        TransformedInstance casingInstance2 = instancer.createInstance();
                                         casingInstance2.setTransform(ms)
                                             .mul(transform)
                                             .translate(0, (i % 4) * 0.001f, 0)
                                             .translate((first ? -(61 / 64.) : -(1 / 32.)) + (inner ? 0 : (first ? 1 : -1)), shiftDown, 0);
-                                        BlockPos relativePos2 = segments.lightPosition[i].offset(this.pos);
-                                        casingData.add(Pair.of(casingInstance2, relativePos2));
+                                        casingData.add(casingInstance2);
                                     }
                                 }
                             } else {
                                 for (boolean first : Iterate.trueAndFalse) {
                                     PoseStack.Pose transform = segments.railTransforms[i].get(first);
 
-                                    TransformedInstance casingInstance2 = CasingRenderUtils.makeCasingInstance(heightDiff == 0 ? CRBlockPartials.TRACK_CASING_FLAT :
-                                        CRBlockPartials.TRACK_CASING_FLAT_THICK, casingBlock, instancerProvider());
+                                    TransformedInstance casingInstance2 = instancer.createInstance();
                                     casingInstance2.setTransform(ms)
                                         .mul(transform)
                                         .translate(0, (i % 4) * 0.001f, 0)
                                         .translate(-0.5 + (trackType == NARROW_GAUGE ? (first ? 0.5 : -0.5) : 0), shiftDown, 0);
-                                    BlockPos relativePos2 = segments.lightPosition[i].offset(this.pos);
-                                    casingData.add(Pair.of(casingInstance2, relativePos2));
+                                    casingData.add(casingInstance2);
                                 }
                             }
                         }

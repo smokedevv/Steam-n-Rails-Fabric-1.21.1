@@ -27,7 +27,7 @@ import com.railwayteam.railways.util.EntityUtils;
 import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.TrackBlockEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -49,14 +49,14 @@ public class SlabUseOnCurvePacket implements C2SPacket {
         this.soundSource = soundSource;
     }
 
-    public SlabUseOnCurvePacket(FriendlyByteBuf buffer) {
+    public SlabUseOnCurvePacket(RegistryFriendlyByteBuf buffer) {
         pos = buffer.readBlockPos();
         targetPos = buffer.readBlockPos();
         soundSource = buffer.readBlockPos();
     }
 
     @Override
-    public void write(FriendlyByteBuf buffer) {
+    public void write(RegistryFriendlyByteBuf buffer) {
         buffer.writeBlockPos(pos);
         buffer.writeBlockPos(targetPos);
         buffer.writeBlockPos(soundSource);
@@ -64,7 +64,7 @@ public class SlabUseOnCurvePacket implements C2SPacket {
 
     @Override
     public void handle(ServerPlayer player) {
-        Level world = player.level;
+        Level world = player.level();
         if (AdventureUtils.isAdventure(player))
             return;
         if (!world.isLoaded(pos))

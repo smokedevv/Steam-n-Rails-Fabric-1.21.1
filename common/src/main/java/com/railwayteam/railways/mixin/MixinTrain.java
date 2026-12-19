@@ -26,6 +26,7 @@ import com.railwayteam.railways.content.buffer.TrackBuffer;
 import com.railwayteam.railways.content.coupling.TrainUtils;
 import com.railwayteam.railways.content.coupling.coupler.TrackCoupler;
 import com.railwayteam.railways.content.fuel.LiquidFuelTrainHandler;
+import com.railwayteam.railways.content.fuel.LiquidFuelType;
 import com.railwayteam.railways.mixin_interfaces.IBufferBlockedTrain;
 import com.railwayteam.railways.mixin_interfaces.ICrashAdvancement;
 import com.railwayteam.railways.mixin_interfaces.IFuelInventory;
@@ -38,6 +39,7 @@ import com.railwayteam.railways.mixin_interfaces.ITrueMaxSpeedTrain;
 import com.railwayteam.railways.mixin_interfaces.IWaypointableNavigation;
 import com.railwayteam.railways.registry.CRBlocks;
 import com.railwayteam.railways.registry.CREdgePointTypes;
+import com.railwayteam.railways.registry.CRTrackMaterials.CRTrackType;
 import com.simibubi.create.Create;
 import com.simibubi.create.api.contraption.storage.fluid.MountedFluidStorageWrapper;
 import com.simibubi.create.content.trains.entity.Carriage;
@@ -51,6 +53,7 @@ import com.simibubi.create.content.trains.signal.SignalBoundary;
 import com.simibubi.create.content.trains.signal.SignalEdgeGroup;
 import com.simibubi.create.content.trains.signal.TrackEdgePoint;
 import com.simibubi.create.content.trains.station.GlobalStation;
+import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.foundation.advancement.AllAdvancements;
 import com.simibubi.create.infrastructure.config.AllConfigs;
 import net.createmod.catnip.data.Couple;
@@ -90,10 +93,14 @@ public abstract class MixinTrain implements IOccupiedCouplers, IIndexedSchedule,
     @Shadow public List<Carriage> carriages;
     @Shadow public boolean invalid;
     @Shadow public double speed;
+    @Shadow public boolean currentlyBackwards;
     @Shadow public int fuelTicks;
+    @Shadow public int fuelScanCooldown;
+    @Unique private float railways$fuelSpeed = 1;
+    @Unique private float railways$fuelAcceleration = 1;
     @Shadow public Player backwardsDriver;
 
-    @Unique public Set<UUID> railways$occupiedCouplers;
+    @Unique private Set<UUID> railways$occupiedCouplers;
     @Unique protected int railways$index = 0;
     @Unique protected boolean railways$isHandcar = false;
     @Unique protected boolean railways$isStrictSignalTrain = false;
@@ -145,12 +152,9 @@ public abstract class MixinTrain implements IOccupiedCouplers, IIndexedSchedule,
 
     @Override
     public Set<UUID> railways$getOccupiedCouplers() {
+        if (railways$occupiedCouplers == null)
+            railways$occupiedCouplers = new HashSet<>();
         return railways$occupiedCouplers;
-    }
-
-    @Inject(method = "<init>", at = @At("RETURN"))
-    private void initCouplers(UUID id, UUID owner, TrackGraph graph, List<Carriage> carriages, List<Integer> carriageSpacing, boolean doubleEnded, CallbackInfo ci) {
-        railways$occupiedCouplers = new HashSet<>();
     }
 
     @Inject(method = "earlyTick", at = @At("HEAD"))
@@ -164,7 +168,7 @@ public abstract class MixinTrain implements IOccupiedCouplers, IIndexedSchedule,
 
     @Inject(method = "earlyTick", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/trains/entity/Train;addToSignalGroups(Ljava/util/Collection;)V", ordinal = 2))
     private void tickOccupiedCouplers(Level level, CallbackInfo ci) {
-        for (UUID uuid : railways$occupiedCouplers) {
+        for (UUID uuid : railways$getOccupiedCouplers()) {
             TrackCoupler coupler = graph.getPoint(CREdgePointTypes.COUPLER, uuid);
             if (coupler == null)
                 continue;
@@ -178,7 +182,7 @@ public abstract class MixinTrain implements IOccupiedCouplers, IIndexedSchedule,
         TravellingPoint.IEdgePointListener originalListener = cir.getReturnValue();
         cir.setReturnValue((distance, couple) -> {
             if (couple.getFirst() instanceof TrackCoupler trackCoupler) {
-                railways$occupiedCouplers.add(trackCoupler.getId());
+                railways$getOccupiedCouplers().add(trackCoupler.getId());
                 return false;
             }
 
@@ -213,49 +217,48 @@ public abstract class MixinTrain implements IOccupiedCouplers, IIndexedSchedule,
         });
     }
 
-    @Inject(
-            method = {
-                    "lambda$backSignalListener$12", // fabric
-                    "lambda$backSignalListener$10" // forge
-            },
-            at = @At("HEAD"),
-            cancellable = true
-    )
-    private void backCouplerListener(Double distance, Pair<TrackEdgePoint, Couple<TrackNode>> couple, CallbackInfoReturnable<Boolean> cir) {
-        if (couple.getFirst() instanceof TrackCoupler coupler) {
-            railways$occupiedCouplers.remove(coupler.getId());
-            cir.setReturnValue(false);
-        }
+    @Inject(method = "backSignalListener", at = @At("RETURN"), cancellable = true)
+    private void backCouplerListener(CallbackInfoReturnable<TravellingPoint.IEdgePointListener> cir) {
+        var originalListener = cir.getReturnValue();
+        cir.setReturnValue((distance, couple) -> {
+            if (couple.getFirst() instanceof TrackCoupler coupler) {
+                railways$getOccupiedCouplers().remove(coupler.getId());
+                return false;
+            }
+            return originalListener.test(distance, couple);
+        });
     }
 
     @Inject(method = "collectInitiallyOccupiedSignalBlocks", at = @At(value = "INVOKE", target = "Ljava/util/Set;clear()V", ordinal = 0))
     private void clearOccupiedCouplers(CallbackInfo ci) {
-        railways$occupiedCouplers.clear();
+        railways$getOccupiedCouplers().clear();
     }
 
     @Inject(
-            method = {
-                    "lambda$collectInitiallyOccupiedSignalBlocks$20", // fabric
-                    "lambda$collectInitiallyOccupiedSignalBlocks$18" // forge
-            },
+            // Create Fabric .22 and .23 use different compiler numbering.
+            method = {"lambda$collectInitiallyOccupiedSignalBlocks$26", "lambda$collectInitiallyOccupiedSignalBlocks$1"},
             at = @At("HEAD"),
             cancellable = true
     )
     private void reAddOccupiedCouplers(MutableObject<UUID> prevGroup, Double distance, Pair<TrackEdgePoint, Couple<TrackNode>> couple, CallbackInfoReturnable<Boolean> cir) {
         if (couple.getFirst() instanceof TrackCoupler coupler) {
-            railways$occupiedCouplers.add(coupler.getId());
+            railways$getOccupiedCouplers().add(coupler.getId());
             cir.setReturnValue(false);
         }
     }
 
     @Inject(method = "write", at = @At("RETURN"))
-    private void writeOccupiedCouplers(DimensionPalette dimensions, CallbackInfoReturnable<CompoundTag> cir) {
+    private void writeOccupiedCouplers(DimensionPalette dimensions, net.minecraft.core.HolderLookup.Provider registries, CallbackInfoReturnable<CompoundTag> cir) {
         CompoundTag tag = cir.getReturnValue();
-        tag.put("OccupiedCouplers", NBTHelper.writeCompoundList(railways$occupiedCouplers, uid -> {
+        tag.put("OccupiedCouplers", NBTHelper.writeCompoundList(railways$getOccupiedCouplers(), uid -> {
             CompoundTag compoundTag = new CompoundTag();
             compoundTag.putUUID("Id", uid);
             return compoundTag;
         }));
+        if (fuelTicks > 0 && (railways$fuelSpeed != 1 || railways$fuelAcceleration != 1)) {
+            tag.putFloat("RailwaysFuelSpeed", railways$fuelSpeed);
+            tag.putFloat("RailwaysFuelAcceleration", railways$fuelAcceleration);
+        }
         tag.putInt("ScheduleHolderIndex", railways$index);
         tag.putBoolean("IsHandcar", railways$isHandcar);
         if (railways$shadowKey != null) {
@@ -264,16 +267,19 @@ public abstract class MixinTrain implements IOccupiedCouplers, IIndexedSchedule,
     }
 
     @Inject(method = "read", at = @At("RETURN"))
-    private static void readOccupiedCouplers(CompoundTag tag, Map<UUID, TrackGraph> trackNetworks,
-                                             DimensionPalette dimensions, CallbackInfoReturnable<Train> cir,
-                                             @Local Train train) {
+    private static void readOccupiedCouplers(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries, Map<UUID, TrackGraph> trackNetworks,
+                                             DimensionPalette dimensions, CallbackInfoReturnable<Train> cir) {
+        Train train = cir.getReturnValue();
+        MixinTrain data = (MixinTrain) (Object) train;
+        data.railways$fuelSpeed = LiquidFuelType.validMultiplier(tag.getFloat("RailwaysFuelSpeed"));
+        data.railways$fuelAcceleration = LiquidFuelType.validMultiplier(tag.getFloat("RailwaysFuelAcceleration"));
         NBTHelper.iterateCompoundList(tag.getList("OccupiedCouplers", Tag.TAG_COMPOUND),
             c -> ((IOccupiedCouplers) train).railways$getOccupiedCouplers().add(c.getUUID("Id")));
         ((IIndexedSchedule) train).railways$setIndex(tag.getInt("ScheduleHolderIndex"));
         ((IHandcarTrain) train).railways$setHandcar(tag.getBoolean("IsHandcar"));
 
         if (tag.contains("ShadowKey", Tag.TAG_STRING)) {
-            ((IShadowTrain) train).railways$setShadow(new ResourceLocation(tag.getString("ShadowKey")));
+            ((IShadowTrain) train).railways$setShadow(ResourceLocation.parse(tag.getString("ShadowKey")));
         } else {
             ((IShadowTrain) train).railways$clearShadow();
         }
@@ -308,8 +314,9 @@ public abstract class MixinTrain implements IOccupiedCouplers, IIndexedSchedule,
         }
     }
 
-    @Inject(method = "burnFuel", at = @At(value = "INVOKE", target = "Ljava/util/List;size()I", shift = At.Shift.AFTER))
+    @Inject(method = "burnFuel", at = @At(value = "INVOKE", target = "Ljava/util/List;size()I"), cancellable = true)
     private void railways$fluidFuelsSystem(CallbackInfo ci) {
+        railways$fuelSpeed = railways$fuelAcceleration = 1;
         boolean iterateFromBack = speed < 0;
         int carriageCount = carriages.size();
 
@@ -320,7 +327,14 @@ public abstract class MixinTrain implements IOccupiedCouplers, IIndexedSchedule,
 
             if (fuelFluids == null) continue;
 
-            fuelTicks += LiquidFuelTrainHandler.handleFuelDraining(fuelFluids);
+            var dose = LiquidFuelTrainHandler.handleFuelDraining(fuelFluids);
+            if (dose.ticks() <= 0) continue;
+            fuelTicks = dose.ticks();
+            fuelScanCooldown = 0;
+            railways$fuelSpeed = dose.speedMultiplier();
+            railways$fuelAcceleration = dose.accelerationMultiplier();
+            ci.cancel();
+            return;
         }
     }
 
@@ -329,12 +343,34 @@ public abstract class MixinTrain implements IOccupiedCouplers, IIndexedSchedule,
         railways$skipRealismSpeedLimit = shouldBypass;
     }
 
+    @Unique
+    private float railways$gaugeSpeedMultiplier() {
+        if (carriages.isEmpty()) return 1;
+        // Follow the front of the train in its direction of travel, including departures from rest.
+        boolean reverse = speed < 0 || (speed == 0 && currentlyBackwards);
+        TravellingPoint point = reverse ? carriages.getLast().getTrailingPoint() : carriages.getFirst().getLeadingPoint();
+        if (point == null || point.edge == null) return 1;
+        TrackMaterial material = point.edge.getTrackMaterial();
+        if (material == null) return 1;
+        var config = CRConfigs.server().realism;
+        if (material.trackType == TrackMaterial.TrackType.STANDARD) return config.standardGaugeSpeedMultiplier.getF();
+        if (material.trackType == CRTrackType.NARROW_GAUGE) return config.narrowGaugeSpeedMultiplier.getF();
+        if (material.trackType == CRTrackType.WIDE_GAUGE) return config.wideGaugeSpeedMultiplier.getF();
+        return 1;
+    }
+
+    @Inject(method = "acceleration", at = @At("RETURN"), cancellable = true)
+    private void railways$applyFuelAcceleration(CallbackInfoReturnable<Float> cir) {
+        if (fuelTicks > 0) cir.setReturnValue(cir.getReturnValueF() * railways$fuelAcceleration);
+    }
+
     @Inject(method = "maxSpeed", at = @At("RETURN"), cancellable = true)
     private void limitMaxSpeed(CallbackInfoReturnable<Float> cir) {
         if (railways$isHandcar)
             cir.setReturnValue(cir.getReturnValue() * 0.5f);
         else if (!railways$skipRealismSpeedLimit && fuelTicks <= 0 && CRConfigs.server().realism.realisticTrains.get())
             cir.setReturnValue(AllConfigs.server().trains.trainTopSpeed.getF() / (20 * 20));
+        cir.setReturnValue(cir.getReturnValueF() * railways$gaugeSpeedMultiplier() * (fuelTicks > 0 ? railways$fuelSpeed : 1));
     }
 
     @Inject(method = "maxTurnSpeed", at = @At("RETURN"), cancellable = true)
@@ -343,6 +379,7 @@ public abstract class MixinTrain implements IOccupiedCouplers, IIndexedSchedule,
             cir.setReturnValue(cir.getReturnValue() * 0.75f);
         else if (!railways$skipRealismSpeedLimit && fuelTicks <= 0 && CRConfigs.server().realism.realisticTrains.get())
             cir.setReturnValue(AllConfigs.server().trains.trainTurningTopSpeed.getF() / (20 * 20));
+        cir.setReturnValue(cir.getReturnValueF() * railways$gaugeSpeedMultiplier() * (fuelTicks > 0 ? railways$fuelSpeed : 1));
     }
 
     @WrapOperation(method = "approachTargetSpeed", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/trains/entity/Train;acceleration()F"))

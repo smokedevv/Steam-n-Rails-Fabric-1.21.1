@@ -18,7 +18,7 @@
 
 package com.railwayteam.railways.content.fuel.tank;
 
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.railwayteam.railways.content.fuel.LiquidFuelTrainHandler;
 import com.railwayteam.railways.content.fuel.tank.FuelTankMountedStorage.Handler;
@@ -26,10 +26,12 @@ import com.railwayteam.railways.registry.fabric.CRMountedStorageTypesImpl;
 import com.simibubi.create.api.contraption.storage.SyncedMountedStorage;
 import com.simibubi.create.api.contraption.storage.fluid.WrapperMountedFluidStorage;
 import com.simibubi.create.content.contraptions.Contraption;
-import com.simibubi.create.foundation.utility.CreateCodecs;
-import io.github.fabricators_of_create.porting_lib.fluids.FluidStack;
-import io.github.fabricators_of_create.porting_lib.transfer.fluid.FluidTank;
+import com.simibubi.create.foundation.codec.CreateCodecs;
+import com.simibubi.create.foundation.transfer.fluid.FluidStack;
+import com.simibubi.create.foundation.transfer.fluid.FluidTank;
 import net.createmod.catnip.animation.LerpedFloat;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
@@ -40,15 +42,21 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 public class FuelTankMountedStorage extends WrapperMountedFluidStorage<Handler> implements SyncedMountedStorage {
-	public static final Codec<FuelTankMountedStorage> CODEC = RecordCodecBuilder.create(i -> i.group(
-			CreateCodecs.NON_NEGATIVE_LONG.fieldOf("capacity").forGetter(FuelTankMountedStorage::getCapacity),
-			CreateCodecs.FLUID_STACK_CODEC.fieldOf("fluid").forGetter(FuelTankMountedStorage::getFluid)
+	public static final MapCodec<FuelTankMountedStorage> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+			net.minecraft.util.ExtraCodecs.NON_NEGATIVE_INT.fieldOf("capacity").forGetter(FuelTankMountedStorage::getCapacity),
+			FluidStack.OPTIONAL_CODEC.fieldOf("fluid").forGetter(FuelTankMountedStorage::getFluid)
 	).apply(i, FuelTankMountedStorage::new));
 
 	private boolean dirty;
+	private final FuelTankStorage storage;
 
-	protected FuelTankMountedStorage(long capacity, FluidStack stack) {
+	public Storage<FluidVariant> storage() {
+		return storage;
+	}
+
+	protected FuelTankMountedStorage(int capacity, FluidStack stack) {
 		super(CRMountedStorageTypesImpl.FUEL_TANK.get(), new Handler(capacity, stack));
+		this.storage = new FuelTankStorage(wrapped);
 		this.wrapped.onChange = () -> this.dirty = true;
 	}
 
@@ -65,7 +73,7 @@ public class FuelTankMountedStorage extends WrapperMountedFluidStorage<Handler> 
 		return Objects.requireNonNull(this.wrapped.getFluid());
 	}
 
-	public long getCapacity() {
+	public int getCapacity() {
 		return this.wrapped.getCapacity();
 	}
 
@@ -100,19 +108,25 @@ public class FuelTankMountedStorage extends WrapperMountedFluidStorage<Handler> 
 		return new FuelTankMountedStorage(inventory.getCapacity(), inventory.getFluid().copy());
 	}
 
-	public static FuelTankMountedStorage fromLegacy(CompoundTag nbt) {
+	public static FuelTankMountedStorage fromLegacy(net.minecraft.core.HolderLookup.Provider registries, CompoundTag nbt) {
 		int capacity = nbt.getInt("Capacity");
-		FluidStack fluid = FluidStack.loadFluidStackFromNBT(nbt);
+		FluidStack fluid = FluidStack.parseOptional(registries, nbt);
 		return new FuelTankMountedStorage(capacity, fluid);
 	}
 
 	public static final class Handler extends FluidTank {
 		private Runnable onChange = () -> {};
 
-		public Handler(long capacity, FluidStack stack) {
+		public Handler(int capacity, FluidStack stack) {
 			super(capacity, fluid -> LiquidFuelTrainHandler.isFuelForTanks(fluid.getFluid()));
 			Objects.requireNonNull(stack);
 			this.setFluid(stack);
+		}
+
+		@Override
+		public void setFluid(FluidStack stack) {
+			super.setFluid(stack);
+			onContentsChanged();
 		}
 
 		@Override

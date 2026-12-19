@@ -20,8 +20,8 @@ package com.railwayteam.railways.content.fuel.tank;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.foundation.blockEntity.renderer.SafeBlockEntityRenderer;
-import io.github.fabricators_of_create.porting_lib.fluids.FluidStack;
-import io.github.fabricators_of_create.porting_lib.transfer.fluid.FluidTank;
+import com.simibubi.create.foundation.transfer.fluid.FluidStack;
+import com.simibubi.create.foundation.transfer.fluid.FluidTank;
 import net.createmod.catnip.animation.LerpedFloat;
 import net.createmod.catnip.platform.FabricCatnipServices;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
@@ -61,7 +61,7 @@ public class FuelTankRenderer extends SafeBlockEntityRenderer<FuelTankBlockEntit
         if (fluidStack.isEmpty())
             return;
 
-        boolean top = FluidVariantAttributes.isLighterThanAir(fluidStack.getType());
+        boolean top = FluidVariantAttributes.isLighterThanAir(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(fluidStack.getFluid()));
 
         float xMin = tankHullWidth;
         float xMax = xMin + be.width - 2 * tankHullWidth;
@@ -78,7 +78,7 @@ public class FuelTankRenderer extends SafeBlockEntityRenderer<FuelTankBlockEntit
 
         ms.pushPose();
         ms.translate(0, clampedLevel - totalHeight, 0);
-        FabricCatnipServices.FLUID_RENDERER.renderFluidBox(fluidStack, xMin, yMin, zMin, xMax, yMax, zMax, buffer, ms, light, false, false);
+        com.simibubi.create.foundation.fluid.FluidRenderer.renderFluidBox(fluidStack, xMin, yMin, zMin, xMax, yMax, zMax, buffer, ms, light, false, false);
         ms.popPose();
     }
 

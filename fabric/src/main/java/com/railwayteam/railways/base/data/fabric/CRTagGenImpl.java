@@ -19,7 +19,7 @@
 package com.railwayteam.railways.base.data.fabric;
 
 import com.tterrag.registrate.providers.RegistrateTagsProvider;
-import net.minecraft.data.tags.TagsProvider.TagAppender;
+import com.tterrag.registrate.providers.RegistrateTagsProvider.TagAppender;
 import net.minecraft.tags.TagKey;
 
 public class CRTagGenImpl {

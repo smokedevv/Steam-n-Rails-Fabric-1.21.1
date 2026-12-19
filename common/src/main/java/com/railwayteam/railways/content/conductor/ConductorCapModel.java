@@ -30,7 +30,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HeadedModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.model.PlayerModel;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -94,7 +94,7 @@ public class ConductorCapModel<T extends LivingEntity> extends Model implements 
 		if (name.startsWith("[sus]"))
 			name = name.substring(5);
 		ConductorCapModel<?> model = customModels.getOrDefault(Pair.of(name, entity instanceof ConductorEntity), defaultModel);
-		model.setProperties(base);
+		model.setProperties(base, entity);
 		return model;
 	}
 
@@ -116,7 +116,7 @@ public class ConductorCapModel<T extends LivingEntity> extends Model implements 
 	}
 
 	@Override
-	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, int color) {
 		if (override != null) {
 			poseStack.pushPose();
 			cap.translateAndRotate(poseStack);
@@ -135,7 +135,7 @@ public class ConductorCapModel<T extends LivingEntity> extends Model implements 
 				.renderInto(poseStack, Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(RenderType.translucent()));
 			poseStack.popPose();
 		} else {
-			cap.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
+			cap.render(poseStack, vertexConsumer, packedLight, packedOverlay, color);
 		}
 	}
 
@@ -144,12 +144,13 @@ public class ConductorCapModel<T extends LivingEntity> extends Model implements 
 		return this.cap;
 	}
 
-	public void setProperties (HumanoidModel<?> base) {
-		this.cap.copyFrom(doNotTilt ? base.head : base.hat);
-		if (base instanceof PlayerModel<?> && override == null) {
+	private void setProperties(HumanoidModel<?> base, LivingEntity entity) {
+		this.cap.copyFrom(doNotTilt || entity instanceof Player ? base.head : base.hat);
+		if (entity instanceof Player && override == null) {
+			// Clear the outer skin layer even when a renderer supplies a generic armor model.
 			float s = 1 / 16f;
 			this.cap.offsetScale(new Vector3f(s, s, s));
-			this.cap.offsetPos(new Vector3f(0, 0, -10 / 16f));
+			this.cap.offsetPos(new Vector3f(0, 0, -0.5f));
 		}
 	}
 }

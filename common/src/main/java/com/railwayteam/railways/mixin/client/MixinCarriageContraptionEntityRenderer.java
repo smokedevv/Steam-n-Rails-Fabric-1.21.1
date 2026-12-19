@@ -34,7 +34,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(CarriageContraptionEntityRenderer.class)
 public class MixinCarriageContraptionEntityRenderer {
-    @WrapOperation(method = "lambda$render$1", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/trains/bogey/BogeyStyle;render(Lcom/simibubi/create/content/trains/bogey/BogeySizes$BogeySize;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IIFLnet/minecraft/nbt/CompoundTag;Z)V"))
+    @WrapOperation(method = {"lambda$render$1", "lambda$render$0"}, at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/trains/bogey/BogeyStyle;render(Lcom/simibubi/create/content/trains/bogey/BogeySizes$BogeySize;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IIFLnet/minecraft/nbt/CompoundTag;Z)V"))
     private static void updateEntity(BogeyStyle instance, BogeySizes.BogeySize size, float partialTick,
                                      PoseStack poseStack, MultiBufferSource buffers, int light, int overlay,
                                      float wheelAngle, CompoundTag bogeyData, boolean inContraption,

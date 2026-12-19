@@ -1,3 +1,15 @@
+# Steam 'n' Rails for Fabric 1.21.1
+
+This unofficial port by **smokedev1** is based on [Railway](https://github.com/Layers-of-Railways/Railway/tree/3f80cfbdb46a21c72b5384a1f7967a5039de09c4) by The Railways Team. The original licence and credits apply.
+
+[Download the Fabric release](https://github.com/smokedevv/Steam-n-Rails-Fabric-1.21.1/releases/latest) / [Build and testing notes (Ukrainian)](port/README.md) / [Issue tracker summary](ISSUES.md)
+
+Use Java 21 and Minecraft 1.21.1 with the [unofficial Create Fabric port](https://github.com/ledokua/Create-1.21.1-fabric-unofficial). Tested with Create 6.0.11-fabric.22 and .23. Install the release JAR alongside Create and its dependencies. Back up existing worlds before testing.
+
+Build with `./gradlew -p port :fabric:build` after publishing the pinned Create dependency to Maven Local as described in the build notes. The original root build and Forge files below are for the older upstream project.
+
+## Upstream project
+
 <div align="center">
   <img src=".idea/icon.png" width="192" height="192" alt="Logo of mod">
   <h1>Create Steam 'n' Rails</h1>

@@ -27,7 +27,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -104,7 +104,8 @@ public abstract class ClientChunkCacheMixin {
 	 * Handles chunks that are dropped in range of the camera storage
 	 */
 	@Inject(method = "drop", at = @At(value = "HEAD"))
-	public void railways$securitycraft$onDrop(int x, int z, CallbackInfo ci) {
+	public void railways$securitycraft$onDrop(ChunkPos pos, CallbackInfo ci) {
+		int x = pos.x, z = pos.z;
 		ClientChunkCache.Storage cameraStorage = ConductorPossessionController.getCameraStorage();
 
 		if (cameraStorage.inRange(x, z)) {
@@ -148,7 +149,7 @@ public abstract class ClientChunkCacheMixin {
 	/**
 	 * If chunks in range of a camera storage need to be acquired, ask the camera storage about these chunks
 	 */
-	@Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;",
+	@Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;",
 			slice = @Slice(from = @At(value = "RETURN", ordinal = 1)),
 			at = @At("RETURN"), cancellable = true)
 	private void railways$securitycraft$onGetChunk(int x, int z, ChunkStatus requiredStatus, boolean load, CallbackInfoReturnable<LevelChunk> callback) {

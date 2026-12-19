@@ -18,6 +18,7 @@
 
 package com.railwayteam.railways.mixin;
 
+import com.railwayteam.railways.util.TrainPermissions;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -40,7 +41,6 @@ import com.simibubi.create.content.trains.entity.*;
 import net.createmod.catnip.data.Pair;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Position;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -73,23 +73,27 @@ public abstract class MixinCarriageContraptionEntity extends OrientedContraption
         super(type, world);
     }
 
-    @Unique private boolean railways$fakePlayer = false;
-
     @Unique private double railways$distanceTravelled;
 
-    @Inject(method = "control", at = @At("HEAD"))
-    private void recordFakePlayer(BlockPos controlsLocalPos, Collection<Integer> heldControls, Player player, CallbackInfoReturnable<Boolean> cir) {
-        if (player.getGameProfile() == ConductorEntity.FAKE_PLAYER_PROFILE)
-            railways$fakePlayer = true;
+    @Inject(method = "startControlling", at = @At("HEAD"), cancellable = true)
+    private void railways$checkDriver(BlockPos pos, Player player, CallbackInfoReturnable<Boolean> cir) {
+        if (carriage != null && !TrainPermissions.canModify(player, carriage.train))
+            cir.setReturnValue(false);
     }
 
-    @WrapOperation(method = "control", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;closerThan(Lnet/minecraft/core/Position;D)Z", remap = true))
-    private boolean railways$closerThan(Vec3 instance, Position pos, double distance, Operation<Boolean> original) {
-        if (railways$fakePlayer) {
-            railways$fakePlayer = false;
-            return true;
-        }
-        return original.call(instance, pos, distance);
+    @Inject(method = "control", at = @At("HEAD"), cancellable = true)
+    private void railways$checkControls(BlockPos pos, Collection<Integer> controls, Player player,
+                                         CallbackInfoReturnable<Boolean> cir) {
+        if (carriage != null && !TrainPermissions.canModify(player, carriage.train))
+            cir.setReturnValue(false);
+    }
+
+    @WrapOperation(method = "control", at = @At(value = "INVOKE",
+        target = "Lcom/simibubi/create/content/trains/entity/CarriageContraptionEntity;canInteractWithBlock(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/Vec3;D)Z"))
+    private boolean railways$canReachControls(CarriageContraptionEntity instance, Player player, Vec3 pos,
+                                              double distance, Operation<Boolean> original) {
+        return player.getGameProfile() == ConductorEntity.FAKE_PLAYER_PROFILE
+            || original.call(instance, player, pos, distance);
     }
 
     @WrapOperation(method = "control", at = @At(value = "FIELD", target = "Lcom/simibubi/create/content/trains/entity/Train;throttle:D", opcode = Opcodes.GETFIELD))
@@ -221,7 +225,7 @@ public abstract class MixinCarriageContraptionEntity extends OrientedContraption
     @Inject(method = "tickContraption", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/trains/entity/CarriageContraptionEntity;tickActors()V"))
     private void setupBufferDistanceData(CallbackInfo ci) {
         ICarriageBufferDistanceTracker distanceTracker = (ICarriageBufferDistanceTracker) carriage;
-        if (level.isClientSide) return;
+        if (level().isClientSide) return;
 
         if (distanceTracker.railways$getLeadingDistance() != null && distanceTracker.railways$getTrailingDistance() != null) return;
 

@@ -18,6 +18,8 @@
 
 package com.railwayteam.railways.content.conductor.whistle;
 
+import com.railwayteam.railways.util.TrainPermissions;
+import com.railwayteam.railways.util.ItemUtils;
 import com.railwayteam.railways.config.CRConfigs;
 import com.railwayteam.railways.content.conductor.ConductorEntity;
 import com.railwayteam.railways.mixin.AccessorCarriage;
@@ -49,6 +51,9 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
@@ -100,14 +105,14 @@ public class ConductorWhistleItem extends TrackTargetingBlockItem {
     }
 
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @Nullable Level level, @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
-        super.appendHoverText(stack, level, tooltip, flag);
-        CompoundTag tag = stack.getTag();
+    public void appendHoverText(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
+        super.appendHoverText(stack, context, tooltip, flag);
+        CompoundTag tag = ItemUtils.readCustomData(stack);
         if (tag != null && tag.hasUUID("SelectedTrain") && tag.hasUUID("SelectedConductor")) {
             UUID trainId = tag.getUUID("SelectedTrain");
             UUID conductorId = tag.getUUID("SelectedConductor");
             String trainName = "NOT FOUND";
-            GlobalRailwayManager railways = Create.RAILWAYS.sided(level);
+            GlobalRailwayManager railways = Create.RAILWAYS.sided(null);
             if (railways != null && railways.trains.containsKey(trainId))
                 trainName = railways.trains.get(trainId).name.getString();
 
@@ -133,19 +138,22 @@ public class ConductorWhistleItem extends TrackTargetingBlockItem {
     @Override
     public @NotNull InteractionResult interactLivingEntity(@NotNull ItemStack pStack, @NotNull Player pPlayer,
                                                            @NotNull LivingEntity pInteractionTarget, @NotNull InteractionHand pUsedHand) {
-        if (pPlayer.level.isClientSide)
+        if (pPlayer.level().isClientSide)
             return InteractionResult.PASS;
         if (pInteractionTarget instanceof ConductorEntity conductor && conductor.getVehicle() instanceof CarriageContraptionEntity cce) {
+            if (cce.getCarriage() == null || cce.getCarriage().train == null)
+                return InteractionResult.FAIL;
             Train train = cce.getCarriage().train;
-            if (train.owner == pPlayer.getUUID() || !CRConfigs.server().conductors.whistleRequiresOwning.get()) {
-                CompoundTag stackTag = pStack.getOrCreateTag();
+            if (TrainPermissions.canModify(pPlayer, train)
+                && (pPlayer.getUUID().equals(train.owner) || !CRConfigs.server().conductors.whistleRequiresOwning.get())) {
+                CompoundTag stackTag = ItemUtils.copyCustomData(pStack);
                 stackTag.putUUID("SelectedTrain", train.id);
                 stackTag.putUUID("SelectedConductor", conductor.getUUID());
                 stackTag.putByte("SelectedColor", conductor.getEntityData().get(ConductorEntity.COLOR));
                 pPlayer.displayClientMessage(Component.translatable("railways.whistle.set"), true);
-                pStack.setTag(stackTag);
+                ItemUtils.setCustomData(pStack, stackTag);
                 pPlayer.setItemInHand(pUsedHand, pStack);
-                AllSoundEvents.PECULIAR_BELL_USE.play(pPlayer.level, null, conductor.getX(), conductor.getY(), conductor.getZ(), .5f, 1.1f);
+                AllSoundEvents.PECULIAR_BELL_USE.play(pPlayer.level(), null, conductor.getX(), conductor.getY(), conductor.getZ(), .5f, 1.1f);
                 return InteractionResult.SUCCESS;
             } else {
                 pPlayer.displayClientMessage(Component.translatable("railways.whistle.not_owner").withStyle(ChatFormatting.RED), true);
@@ -162,22 +170,24 @@ public class ConductorWhistleItem extends TrackTargetingBlockItem {
         Level level = pContext.getLevel();
         BlockState state = level.getBlockState(pos);
         Player player = pContext.getPlayer();
-        CompoundTag stackTag = stack.getTag();
+        CompoundTag stackTag = ItemUtils.readCustomData(stack);
         if(stackTag == null) return InteractionResult.FAIL;
         UUID trainId = stackTag.getUUID("SelectedTrain");
         Train train = Create.RAILWAYS.trains.get(trainId);
 
         if (player == null || train == null)
             return InteractionResult.FAIL;
+        if (!TrainPermissions.canModify(player, train))
+            return fail(player, "not_owner");
 
         if (player instanceof DeployerFakePlayer && state.getBlock() instanceof AirBlock && train.runtime.isAutoSchedule) {train.runtime.discardSchedule();}
 
 
-        if (player.isSteppingCarefully() && stack.hasTag()) {
+        if (player.isSteppingCarefully() && stackTag != null) {
             if (level.isClientSide)
                 return InteractionResult.SUCCESS;
             player.displayClientMessage(Component.translatable("railways.whistle.clear"), true);
-            stack.setTag(null);
+            ItemUtils.setCustomData(stack, null);
             AllSoundEvents.CONTROLLER_CLICK.play(level, null, pos, 1, .5f);
             return InteractionResult.SUCCESS;
         }
@@ -222,7 +232,7 @@ public class ConductorWhistleItem extends TrackTargetingBlockItem {
                 stackTag.put("SelectedPos", NbtUtils.writeBlockPos(pos));
                 stackTag.putBoolean("SelectedDirection", front);
                 stackTag.remove("Bezier");
-                stack.setTag(stackTag);
+                ItemUtils.setCustomData(stack, stackTag);
 
                 EdgePointType<?> type = getType(stack);
                 MutableObject<OverlapResult> result = new MutableObject<>(null);
@@ -253,7 +263,7 @@ public class ConductorWhistleItem extends TrackTargetingBlockItem {
                 if (successDirection == null) {
                     stackTag.remove("SelectedPos");
                     stackTag.remove("SelectedDirection");
-                    stack.setTag(stackTag);
+                    ItemUtils.setCustomData(stack, stackTag);
                     return fail(player, "no_space");
                 }
 
@@ -267,16 +277,22 @@ public class ConductorWhistleItem extends TrackTargetingBlockItem {
                 teTag.putString("Name", stationName);
                 teTag.putByte("SelectedColor", stackTag.getByte("SelectedColor"));
                 teTag.putBoolean("TargetDirection", stackTag.getBoolean("SelectedDirection"));
-                BlockPos selectedPos = NbtUtils.readBlockPos(stackTag.getCompound("SelectedPos"));
+                BlockPos selectedPos = NbtUtils.readBlockPos(stackTag, "SelectedPos").orElse(pos);
                 teTag.put("TargetTrack", NbtUtils.writeBlockPos(selectedPos.subtract(placePos)));
-                stackTag.put("BlockEntityTag", teTag);
-                stack.setTag(stackTag);
+                BlockEntity flag = level.getBlockEntity(placePos);
+                if (flag != null) {
+                    BlockEntity.addEntityType(teTag, flag.getType());
+                    stack.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(teTag));
+                    try {
+                        updateCustomBlockEntityTag(placePos, level, player, stack, placeState);
+                    } finally {
+                        stack.remove(DataComponents.BLOCK_ENTITY_DATA);
+                    }
+                }
 
-                updateCustomBlockEntityTag(placePos, level, player, stack, placeState);
                 stackTag.remove("SelectedPos");
                 stackTag.remove("SelectedDirection");
-                stackTag.remove("BlockEntityTag");
-                stack.setTag(stackTag);
+                ItemUtils.setCustomData(stack, stackTag);
 
             }
 
@@ -285,19 +301,19 @@ public class ConductorWhistleItem extends TrackTargetingBlockItem {
             }
 
             // have to own train if: non-auto schedule is in progress
-            if (CRConfigs.server().conductors.whistleRequiresOwning.get() && train.runtime.getSchedule() != null && !train.runtime.completed && !train.runtime.isAutoSchedule && train.getOwner(level) != player) {
+            if (CRConfigs.server().conductors.whistleRequiresOwning.get() && train.runtime.getSchedule() != null && !train.runtime.completed && !train.runtime.isAutoSchedule && !player.getUUID().equals(train.owner)) {
                 stackTag.remove("SelectedPos");
                 stackTag.remove("SelectedDirection");
-                stack.setTag(stackTag);
+                ItemUtils.setCustomData(stack, stackTag);
                 return fail(player, "not_owner");
             }
 
             if (train.runtime.getSchedule() != null && !train.runtime.isAutoSchedule) {
-                ItemStack scheduleStack = train.runtime.returnSchedule();
+                ItemStack scheduleStack = train.runtime.returnSchedule(level.registryAccess());
                 if (!scheduleStack.isEmpty()) {
                     for (CompoundTag passengerTag : ((AccessorCarriage) conductorCarriage).getSerialisedPassengers().values()) {
                         if (passengerTag.contains("PlayerPassenger")) continue;
-                        if (passengerTag.contains("id") && CREntities.CONDUCTOR.getId().equals(new ResourceLocation(passengerTag.getString("id")))) {
+                        if (passengerTag.contains("id") && CREntities.CONDUCTOR.getId().equals(ResourceLocation.parse(passengerTag.getString("id")))) {
                             // It is a conductor
                             if (passengerTag.hasUUID("UUID") && passengerTag.getUUID("UUID").equals(conductorId)) {
                                 // It is the targeted conductor
@@ -309,7 +325,7 @@ public class ConductorWhistleItem extends TrackTargetingBlockItem {
                                 } else {
                                     schedulesList = passengerTag.getList("heldSchedules", Tag.TAG_COMPOUND);
                                 }
-                                schedulesList.add(scheduleStack.save(new CompoundTag()));
+                                schedulesList.add(scheduleStack.save(level.registryAccess()));
                                 scheduleStack.setCount(0);
                                 break;
                             }
@@ -362,7 +378,7 @@ public class ConductorWhistleItem extends TrackTargetingBlockItem {
     public void inventoryTick(@NotNull ItemStack stack, @NotNull Level level, @NotNull Entity entity, int slotId, boolean isSelected) {
         if (isSelected && level instanceof ServerLevel serverLevel
             && (serverLevel.getGameTime() + entity.hashCode() + slotId) % CRConfigs.server().conductors.whistleRebindRate.get() == 0) {
-            CompoundTag tag = stack.getTag();
+            CompoundTag tag = ItemUtils.readCustomData(stack);
             if (tag != null && tag.hasUUID("SelectedTrain") && tag.hasUUID("SelectedConductor")) {
                 UUID trainId = tag.getUUID("SelectedTrain");
                 UUID conductorId = tag.getUUID("SelectedConductor");

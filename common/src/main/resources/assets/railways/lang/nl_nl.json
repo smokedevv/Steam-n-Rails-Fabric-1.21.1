@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "Losgekoppeld van %s",
   "advancement.railways.root": "Welkom bij Stoom 'n' Sporen",
   "advancement.railways.root.desc": "Hier Zijn Treinen",
   "advancement.railways.strange_tea": "Dat is geen Earl Grey",

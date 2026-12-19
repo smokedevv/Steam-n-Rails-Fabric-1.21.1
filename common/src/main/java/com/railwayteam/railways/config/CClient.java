@@ -36,6 +36,8 @@ public class CClient extends ConfigBase {
     public final ConfigBool useDevCape = b(true, "useDevCape", Comments.useDevCape, Comments.useDevCape2);
     public final ConfigBool renderNormalCap = b(true, "renderNormalCap", Comments.renderNormalCap);
     public final ConfigBool animatedFlywheels = b(true, "animatedFlywheels", Comments.animatedFlywheels);
+    public final ConfigBool levelHangingMonorailCars = b(false, "levelHangingMonorailCars",
+        "Render cars suspended from one monorail bogey level on slopes. Passengers and collisions still follow the track.");
     public final ConfigBool universalShadowWrench = b(false, "universalShadowWrench", Comments.universalShadowWrench);
     public final ConfigBool modernWhistleTooltip = b(true, "modernWhistleTooltip", Comments.modernWhistleTooltip);
 

@@ -32,6 +32,11 @@ import javax.annotation.ParametersAreNonnullByDefault;
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
 public class GenericDyeableSingleBufferBlock extends AbstractDyeableSingleBufferBlock {
+    @Override
+    protected com.mojang.serialization.MapCodec<GenericDyeableSingleBufferBlock> codec() {
+        return simpleCodec(createFactory(shaper)::apply);
+    }
+
     protected final VoxelShaper shaper;
 
     public GenericDyeableSingleBufferBlock(Properties properties, VoxelShaper shaper) {

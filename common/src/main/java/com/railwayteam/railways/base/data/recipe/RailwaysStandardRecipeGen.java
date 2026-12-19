@@ -33,10 +33,10 @@ import com.railwayteam.railways.registry.CRTags;
 import com.railwayteam.railways.util.AbstractionUtils;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllItems;
-import com.tterrag.registrate.util.entry.ItemProviderEntry;
 import net.createmod.catnip.data.Pair;
-import net.createmod.catnip.platform.CatnipServices;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.advancements.critereon.ItemPredicate;
+import net.minecraft.advancements.critereon.InventoryChangeTrigger;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
@@ -314,8 +314,10 @@ public class RailwaysStandardRecipeGen extends RailwaysRecipeProvider {
                 .viaShaped(b -> b
                     .define(c1, Styles.SLASHED.get(color).get())
                     .define(c2, Styles.SLASHED.get(baseColor).get())
-                    .pattern(".#")
-                    .pattern("#.")
+                    // Minecraft accepts mirrored recipes. Use rows for white on black
+                    // so it does not shadow the black-on-white checkerboard.
+                    .pattern(baseColor == PalettesColor.BLACK && color == PalettesColor.WHITE ? ".." : ".#")
+                    .pattern(baseColor == PalettesColor.BLACK && color == PalettesColor.WHITE ? "##" : "#.")
                 )
         );
     }
@@ -412,16 +414,12 @@ public class RailwaysStandardRecipeGen extends RailwaysRecipeProvider {
             .pattern("|")
         );
 
-    GeneratedRecipeBuilder create(Supplier<ItemLike> result) {
+    GeneratedRecipeBuilder create(Supplier<? extends ItemLike> result) {
         return new GeneratedRecipeBuilder("/", result);
     }
 
     GeneratedRecipeBuilder create(ResourceLocation result) {
         return new GeneratedRecipeBuilder("/", result);
-    }
-
-    GeneratedRecipeBuilder create(ItemProviderEntry<? extends ItemLike> result) {
-        return create(result::get);
     }
 
     public RailwaysStandardRecipeGen(PackOutput pOutput) {
@@ -497,7 +495,7 @@ public class RailwaysStandardRecipeGen extends RailwaysRecipeProvider {
             return register(consumer -> {
                 ShapedRecipeBuilder b = builder.apply(ShapedRecipeBuilder.shaped(RecipeCategory.MISC, result.get(), amount));
                 if (unlockedBy != null)
-                    b.unlockedBy("has_item", inventoryTrigger(unlockedBy.get()));
+                    b.unlockedBy("has_item", InventoryChangeTrigger.TriggerInstance.hasItems(unlockedBy.get()));
                 b.save(consumer, createLocation("crafting"));
             });
         }
@@ -506,7 +504,7 @@ public class RailwaysStandardRecipeGen extends RailwaysRecipeProvider {
             return register(consumer -> {
                 ShapelessRecipeBuilder b = builder.apply(ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, result.get(), amount));
                 if (unlockedBy != null)
-                    b.unlockedBy("has_item", inventoryTrigger(unlockedBy.get()));
+                    b.unlockedBy("has_item", InventoryChangeTrigger.TriggerInstance.hasItems(unlockedBy.get()));
                 b.save(consumer, createLocation("crafting"));
             });
         }
@@ -515,7 +513,7 @@ public class RailwaysStandardRecipeGen extends RailwaysRecipeProvider {
             String path = loc.getPath();
             while (path.contains("//"))
                 path = path.replaceAll("//", "/");
-            return new ResourceLocation(loc.getNamespace(), path);
+            return ResourceLocation.fromNamespaceAndPath(loc.getNamespace(), path);
         }
 
         private ResourceLocation createSimpleLocation(String recipeType) {
@@ -535,7 +533,7 @@ public class RailwaysStandardRecipeGen extends RailwaysRecipeProvider {
         }
 
         private ResourceLocation getRegistryName() {
-            return compatDatagenOutput == null ? CatnipServices.REGISTRIES.getKeyOrThrow(result.get()
+            return compatDatagenOutput == null ? BuiltInRegistries.ITEM.getKey(result.get()
                 .asItem()) : compatDatagenOutput;
         }
 
@@ -575,7 +573,7 @@ public class RailwaysStandardRecipeGen extends RailwaysRecipeProvider {
                 return register(consumer -> {
                     SingleItemRecipeBuilder b = builder.apply(SingleItemRecipeBuilder.stonecutting(ingredient.get(), RecipeCategory.MISC, result.get(), amount));
                     if (unlockedBy != null)
-                        b.unlockedBy("has_item", inventoryTrigger(unlockedBy.get()));
+                        b.unlockedBy("has_item", InventoryChangeTrigger.TriggerInstance.hasItems(unlockedBy.get()));
                     b.save(consumer, createLocation("stonecutting"));
                 });
             }
@@ -651,8 +649,8 @@ public class RailwaysStandardRecipeGen extends RailwaysRecipeProvider {
                         SimpleCookingRecipeBuilder.campfireCooking(ingredient.get(), RecipeCategory.MISC, isOtherMod ? Items.DIRT : result.get(),
                             exp, (int) (cookingTime * cookingTimeModifier)));
                     if (unlockedBy != null)
-                        b.unlockedBy("has_item", inventoryTrigger(unlockedBy.get()));
-                    b.save(consumer, createSimpleLocation(CatnipServices.REGISTRIES.getKeyOrThrow(serializer)
+                        b.unlockedBy("has_item", InventoryChangeTrigger.TriggerInstance.hasItems(unlockedBy.get()));
+                    b.save(consumer, createSimpleLocation(BuiltInRegistries.RECIPE_SERIALIZER.getKey(serializer)
                         .getPath()));
                 });
             }

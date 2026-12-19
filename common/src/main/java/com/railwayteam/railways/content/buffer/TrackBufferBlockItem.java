@@ -40,6 +40,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.Direction.AxisDirection;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
@@ -47,6 +48,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -128,11 +130,8 @@ public class TrackBufferBlockItem extends TrackTargetingBlockItem {
                 return InteractionResult.FAIL;
             }
             
-            CompoundTag stackTag = stack.getOrCreateTag();
-            stack.setTag(stackTag);
-            
-            CompoundTag oldTeTag = stackTag.getCompound("BlockEntityTag");
-            
+            CustomData previousData = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+            CompoundTag oldTeTag = previousData == null ? null : previousData.copyTag();
             CompoundTag teTag = new CompoundTag();
             if (oldTeTag != null) {
                 if (oldTeTag.contains("Material", Tag.TAG_COMPOUND))
@@ -159,21 +158,24 @@ public class TrackBufferBlockItem extends TrackTargetingBlockItem {
             }
             
             teTag.put("TargetTrack", NbtUtils.writeBlockPos(pos.subtract(placedPos)));
-            stackTag.put("BlockEntityTag", teTag);
+            TrackBufferBlock<?> placedBlock = overrideBlock != null ? overrideBlock : (TrackBufferBlock<?>) getBlock();
+            setBlockEntityData(stack, placedBlock.getBlockEntityType(), teTag);
             
             TrackShape shape = state.getValue(TrackBlock.SHAPE);
             boolean diagonal = shape == TrackShape.PD || shape == TrackShape.ND;
             
-            InteractionResult useOn = place(BufferBlockPlaceContext.at(
-                    new BlockPlaceContext(context), placedPos, placeDirection,
-                    Direction.fromAxisAndDirection(axis, nearestTrackAxis.getSecond()),
-                    overrideBlock, diagonal
-            ));
-            
-            teTag.remove("TargetTrack");
-            teTag.remove("TargetDirection");
-            
-            return useOn;
+            try {
+                return place(BufferBlockPlaceContext.at(
+                        new BlockPlaceContext(context), placedPos, placeDirection,
+                        Direction.fromAxisAndDirection(axis, nearestTrackAxis.getSecond()),
+                        overrideBlock, diagonal
+                ));
+            } finally {
+                if (previousData == null)
+                    stack.remove(DataComponents.BLOCK_ENTITY_DATA);
+                else
+                    stack.set(DataComponents.BLOCK_ENTITY_DATA, previousData);
+            }
         }
         
         return InteractionResult.PASS;

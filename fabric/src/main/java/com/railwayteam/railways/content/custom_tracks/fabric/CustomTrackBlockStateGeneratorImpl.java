@@ -29,8 +29,8 @@ import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.content.trains.track.TrackShape;
 import com.tterrag.registrate.providers.DataGenContext;
 import com.tterrag.registrate.providers.RegistrateBlockstateProvider;
-import io.github.fabricators_of_create.porting_lib.models.generators.ModelFile;
-import io.github.fabricators_of_create.porting_lib.models.generators.block.BlockModelBuilder;
+import com.simibubi.create.foundation.data.modelgen.ModelFile;
+import com.simibubi.create.foundation.data.modelgen.BlockModelBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -72,7 +72,7 @@ public class CustomTrackBlockStateGeneratorImpl extends CustomTrackBlockStateGen
                     .texture("particle", template.getTexture(material, TextureKey.PARTICLE));
 
                 if (k.equals("tie") || state.getBlock() instanceof TransparentSegmentTrackBlock) {
-                    model.renderType(new ResourceLocation("cutout_mipped"));
+                    model.renderType(ResourceLocation.parse("cutout_mipped"));
                 }
             }
 

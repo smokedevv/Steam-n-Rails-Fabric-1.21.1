@@ -27,7 +27,6 @@ import com.simibubi.create.Create;
 import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler;
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler.Frequency;
-import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.graph.DiscoveredPath;
 import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
@@ -149,14 +148,14 @@ public class RedstoneLinkInstruction extends ScheduleInstruction {
     }
 
     @Override
-    protected void writeAdditional(CompoundTag tag) {
-        tag.put("Frequency", freq.serializeEach(f -> f.getStack().save(new CompoundTag())));
+    protected void writeAdditional(net.minecraft.core.HolderLookup.Provider registries, CompoundTag tag) {
+        tag.put("Frequency", freq.serializeEach(f -> (CompoundTag) f.getStack().saveOptional(registries)));
     }
 
     @Override
-    protected void readAdditional(CompoundTag tag) {
+    protected void readAdditional(net.minecraft.core.HolderLookup.Provider registries, CompoundTag tag) {
         if (tag.contains("Frequency", Tag.TAG_LIST))
-            freq = Couple.deserializeEach(tag.getList("Frequency", Tag.TAG_COMPOUND), c -> RedstoneLinkNetworkHandler.Frequency.of(ItemStack.of(c)));
+            freq = Couple.deserializeEach(tag.getList("Frequency", Tag.TAG_COMPOUND), c -> RedstoneLinkNetworkHandler.Frequency.of(ItemStack.parseOptional(registries, c)));
         else
             freq = Couple.create(() -> RedstoneLinkNetworkHandler.Frequency.EMPTY);
     }
@@ -175,11 +174,17 @@ public class RedstoneLinkInstruction extends ScheduleInstruction {
     @Override
     public @Nullable DiscoveredPath start(ScheduleRuntime runtime, Level level) {
         Train train = ((AccessorScheduleRuntime) runtime).getTrain();
-        Carriage carriage = train.carriages.get(0);
-        CustomRedstoneActor actor = new CustomRedstoneActor(carriage);
-        Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(level, actor);
-        customActors.get(level).add(actor);
-        //Create.REDSTONE_LINK_NETWORK_HANDLER.removeFromNetwork(level, actor);
+        // Create ticks every train from the overworld. Resolve the transmitter from
+        // the graph so that it also works without a loaded carriage entity.
+        var point = train.carriages.get(0).getLeadingPoint();
+        if (point.node1 == null || point.edge == null || level.getServer() == null)
+            return null;
+        var signalLevel = level.getServer().getLevel(point.node1.getLocation().getDimension());
+        if (signalLevel == null)
+            return null;
+        var actor = new CustomRedstoneActor(BlockPos.containing(point.getPosition(train.graph)));
+        Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(signalLevel, actor);
+        customActors.get(signalLevel).add(actor);
 
         runtime.state = ScheduleRuntime.State.PRE_TRANSIT;
         runtime.currentEntry++;
@@ -187,11 +192,11 @@ public class RedstoneLinkInstruction extends ScheduleInstruction {
     }
 
     private final class CustomRedstoneActor implements IRedstoneLinkable {
-        private final Carriage carriage;
+        private final BlockPos position;
         private long ticks = 8;
 
-        private CustomRedstoneActor(Carriage carriage) {
-            this.carriage = carriage;
+        private CustomRedstoneActor(BlockPos position) {
+            this.position = position;
         }
 
         public void decrement() {
@@ -224,7 +229,7 @@ public class RedstoneLinkInstruction extends ScheduleInstruction {
 
         @Override
         public BlockPos getLocation() {
-            return BlockPos.containing(carriage.getLeadingPoint().getPosition(carriage.train.graph));
+            return position;
         }
     }
 }

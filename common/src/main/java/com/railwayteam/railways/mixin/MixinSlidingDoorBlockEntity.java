@@ -42,8 +42,8 @@ public class MixinSlidingDoorBlockEntity implements SlidingDoorMode.IHasDoorMode
         SlidingDoorBlockEntity this_ = (SlidingDoorBlockEntity) (Object) this;
         railways$doorModeScroll = new ScrollOptionBehaviour<>(SlidingDoorMode.class, Component.translatable("create.sliding_door.mode"), this_, new SlidingDoorMode.SlidingDoorValueBoxTransform()) {
             @Override
-            public void read(CompoundTag nbt, boolean clientPacket) {
-                super.read(nbt, clientPacket);
+            public void read(CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registries, boolean clientPacket) {
+                super.read(nbt, registries, clientPacket);
                 setValue(value); // ensure that it is properly bounded
             }
         };

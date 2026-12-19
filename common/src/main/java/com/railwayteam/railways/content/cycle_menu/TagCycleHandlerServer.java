@@ -18,6 +18,7 @@
 
 package com.railwayteam.railways.content.cycle_menu;
 
+import com.railwayteam.railways.util.ItemUtils;
 import com.railwayteam.railways.Railways;
 import com.railwayteam.railways.annotation.multiloader.MultiLoaderEvent;
 import com.railwayteam.railways.registry.CRPalettes;
@@ -44,7 +45,7 @@ public class TagCycleHandlerServer {
         TagKey<Item> targetTag = CYCLE_TRACKER.getCycleTag(target);
         if (handTag == null || !handTag.equals(targetTag)) return false;
         ItemStack newStack = new ItemStack(target, handStack.getCount());
-        newStack.setTag(handStack.getTag());
+        ItemUtils.copyStackData(handStack, newStack);
         player.setItemInHand(hand, newStack);
         return true;
     }
@@ -52,7 +53,7 @@ public class TagCycleHandlerServer {
     public static void select(ServerPlayer player, Item target) {
         if (!select(player, target, InteractionHand.MAIN_HAND) && !select(player, target, InteractionHand.OFF_HAND)) {
             Railways.LOGGER.warn("Player {} tried to select {} through tag cycling but failed", player.getName().getString(), target.getDescription().getString());
-            player.connection.disconnect(Component.literal("Invalid tag selection"));
+            player.connection.disconnect(Component.translatable("railways.network.invalid_selection"));
         }
     }
 

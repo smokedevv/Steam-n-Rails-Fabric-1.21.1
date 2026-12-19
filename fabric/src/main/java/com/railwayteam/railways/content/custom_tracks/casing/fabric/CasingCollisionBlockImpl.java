@@ -19,8 +19,6 @@
 package com.railwayteam.railways.content.custom_tracks.casing.fabric;
 
 import com.railwayteam.railways.content.custom_tracks.casing.CasingCollisionBlock;
-import io.github.fabricators_of_create.porting_lib.block.CustomLandingEffectsBlock;
-import io.github.fabricators_of_create.porting_lib.block.CustomRunningEffectsBlock;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -33,7 +31,7 @@ import javax.annotation.ParametersAreNonnullByDefault;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
-public class CasingCollisionBlockImpl extends CasingCollisionBlock implements CustomLandingEffectsBlock, CustomRunningEffectsBlock {
+public class CasingCollisionBlockImpl extends CasingCollisionBlock {
     public CasingCollisionBlockImpl(Properties properties) {
         super(properties);
     }

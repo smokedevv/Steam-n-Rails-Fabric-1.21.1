@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "%s から分離",
   "advancement.railways.root": "Steam 'n' Rails へようこそ",
   "block.create.railway_casing.tooltip": "鉄道用ケーシング",
   "block.create.railway_casing.tooltip.summary": "_フォーカストビューキー_ (デフォルトは _ ALT _) を押して台車を選択します。",

@@ -19,10 +19,11 @@
 package com.railwayteam.railways.multiloader.fluid;
 
 import com.mojang.serialization.Codec;
-import com.simibubi.create.foundation.fluid.FluidIngredient;
+import com.simibubi.create.foundation.transfer.fluid.crafting.FluidIngredient;
 import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
@@ -83,10 +84,10 @@ public abstract class MultiloaderFluidStack {
      */
     public abstract boolean isFluidEqual(MultiloaderFluidStack other);
 
-    public abstract CompoundTag writeToNBT(CompoundTag nbt);
+    public abstract CompoundTag writeToNBT(HolderLookup.Provider registries, CompoundTag nbt);
 
     @ExpectPlatform
-    public static MultiloaderFluidStack loadFluidStackFromNBT(CompoundTag tag) {
+    public static MultiloaderFluidStack loadFluidStackFromNBT(HolderLookup.Provider registries, CompoundTag tag) {
         throw new AssertionError();
     }
 
@@ -95,14 +96,11 @@ public abstract class MultiloaderFluidStack {
     @Nullable
     public abstract CompoundTag getTag();
 
-    public CompoundTag getOrCreateTag() {
-        if (getTag() == null) setTag(new CompoundTag());
-        return getTag();
-    }
-
     public void removeChildTag(String key) {
-        if (getTag() == null) return;
-        getTag().remove(key);
+        CompoundTag tag = getTag();
+        if (tag == null) return;
+        tag.remove(key);
+        setTag(tag);
     }
 
     public abstract Component getDisplayName();
@@ -112,11 +110,11 @@ public abstract class MultiloaderFluidStack {
     }
 
     @ExpectPlatform
-    public static MultiloaderFluidStack readFromPacket(FriendlyByteBuf buffer) {
+    public static MultiloaderFluidStack readFromPacket(RegistryFriendlyByteBuf buffer) {
         throw new AssertionError();
     }
 
-    public abstract FriendlyByteBuf writeToPacket(FriendlyByteBuf buffer);
+    public abstract RegistryFriendlyByteBuf writeToPacket(RegistryFriendlyByteBuf buffer);
 
     public abstract MultiloaderFluidStack copy();
 

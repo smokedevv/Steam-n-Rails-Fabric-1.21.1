@@ -24,7 +24,8 @@ import com.railwayteam.railways.mixin.AccessorToolboxBlockEntity;
 import com.railwayteam.railways.util.EntityUtils;
 import com.simibubi.create.content.equipment.toolbox.ToolboxHandler;
 import com.simibubi.create.content.equipment.toolbox.ToolboxInventory;
-import io.github.fabricators_of_create.porting_lib.transfer.TransferUtil;
+import com.simibubi.create.foundation.transfer.item.ItemHandlerHelper;
+import net.minecraft.world.item.ItemStack;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.PlayerInventoryStorage;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
@@ -41,9 +42,7 @@ public class MountedToolboxDisposeAllPacketImpl {
 		MutableBoolean sendData = new MutableBoolean(false);
 		ToolboxInventory inv = ((AccessorToolboxBlockEntity) toolbox).getInventory();
 		inv.inLimitedMode(inventory -> {
-			try (Transaction t = TransferUtil.getTransaction()) {
-				PlayerInventoryStorage playerInv = PlayerInventoryStorage.of(player);
-				for (int i = 0; i < 36; i++) {
+			for (int i = 0; i < 36; i++) {
 					String key = String.valueOf(i);
 					if (compound.contains(key)) {
 						CompoundTag data = compound.getCompound(key);
@@ -56,19 +55,10 @@ public class MountedToolboxDisposeAllPacketImpl {
 						}
 					}
 
-					SingleSlotStorage<ItemVariant> slot = playerInv.getSlot(i);
-					if (slot.isResourceBlank())
-						continue;
-					long amount = slot.getAmount();
-					ItemVariant resource = slot.getResource();
-
-					long inserted = inventory.insert(resource, amount, t);
-					if (inserted == 0)
-						continue;
-					slot.extract(resource, inserted, t);
+					ItemStack stack = player.getInventory().getItem(i);
+					if (!stack.isEmpty())
+						player.getInventory().setItem(i, ItemHandlerHelper.insertItemStacked(inventory, stack, false));
 				}
-				t.commit();
-			}
 		});
 		return sendData.booleanValue();
 	}

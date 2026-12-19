@@ -34,6 +34,11 @@ import java.util.Locale;
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
 public class StandardTrackBufferBlock extends WoodVariantTrackBufferBlock {
+    @Override
+    protected com.mojang.serialization.MapCodec<StandardTrackBufferBlock> codec() {
+        return simpleCodec(StandardTrackBufferBlock::new);
+    }
+
     public static final EnumProperty<Style> STYLE = EnumProperty.create("style", Style.class);
     public StandardTrackBufferBlock(Properties pProperties) {
         super(pProperties);

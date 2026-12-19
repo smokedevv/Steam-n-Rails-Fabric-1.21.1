@@ -22,7 +22,7 @@ import com.railwayteam.railways.content.conductor.ConductorEntity;
 import com.railwayteam.railways.content.conductor.ConductorPossessionController;
 import com.railwayteam.railways.multiloader.S2CPacket;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 
@@ -32,11 +32,11 @@ public class SetCameraViewPacket implements S2CPacket {
         id = camera.getId();
     }
 
-    public SetCameraViewPacket(FriendlyByteBuf buf) {
+    public SetCameraViewPacket(RegistryFriendlyByteBuf buf) {
         id = buf.readVarInt();
     }
     @Override
-    public void write(FriendlyByteBuf buffer) {
+    public void write(RegistryFriendlyByteBuf buffer) {
         buffer.writeVarInt(id);
     }
 

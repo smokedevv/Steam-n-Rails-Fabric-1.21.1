@@ -5,7 +5,8 @@
   "name": "Create: Steam 'n' Rails",
   "description": "Customization and extension of Create rail systems and steam system",
   "authors": [
-    "The Railways Team"
+    "The Railways Team",
+    { "name": "smokedev1" }
   ],
   "contact": {
     "sources": "https://github.com/Layers-of-Railways/Railway/"
@@ -23,9 +24,6 @@
     "fabric-datagen": [
       "com.railwayteam.railways.fabric.RailwaysDataFabric"
     ],
-    "emi": [
-      "com.railwayteam.railways.compat.emi.fabric.RailwaysEmiPlugin"
-    ],
     "mm:early_risers": [
       "com.railwayteam.railways.fabric.EarlyRiser"
     ]
@@ -35,12 +33,15 @@
     "railways-common.mixins.json"
   ],
   "depends": {
+    "java": ">=21",
     "minecraft": "${minecraft_version}",
     "fabricloader": ">=${fabric_loader_version}",
     "fabric-api": ">=${fabric_api_version}",
     "create": "${create_fabric_version_range}"
   },
+  "accessWidener": "railways.accesswidener",
   "custom": {
+    "railways:port_author": "smokedev1",
     "modmenu": {
       "links": {
         "Modrinth": "https://modrinth.com/mod/create-steam-n-rails",

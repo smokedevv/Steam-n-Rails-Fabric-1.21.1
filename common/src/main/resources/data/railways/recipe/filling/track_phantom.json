@@ -1,0 +1,24 @@
+{
+  "type": "create:filling",
+  "ingredients": [
+    {
+      "item": "create:track"
+    },
+    {
+      "type": "create:components",
+      "fluids": "create:potion",
+      "components": {
+        "minecraft:potion_contents": {
+          "potion": "minecraft:invisibility"
+        }
+      },
+      "amount": 100
+    }
+  ],
+  "results": [
+    {
+      "id": "railways:track_phantom",
+      "count": 1
+    }
+  ]
+}

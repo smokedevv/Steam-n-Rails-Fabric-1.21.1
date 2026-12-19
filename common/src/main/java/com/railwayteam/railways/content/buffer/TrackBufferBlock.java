@@ -18,6 +18,8 @@
 
 package com.railwayteam.railways.content.buffer;
 
+import com.railwayteam.railways.util.ItemUtils;
+import net.minecraft.world.ItemInteractionResult;
 import com.railwayteam.railways.registry.CRBlocks;
 import com.railwayteam.railways.util.AdventureUtils;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
@@ -116,7 +118,7 @@ public abstract class TrackBufferBlock<BE extends TrackBufferBlockEntity> extend
 	}
 
 	@Override
-	public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
+	public ItemStack getCloneItemStack(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState state) {
 		return CRBlocks.TRACK_BUFFER.asStack();
 	}
 
@@ -128,11 +130,11 @@ public abstract class TrackBufferBlock<BE extends TrackBufferBlockEntity> extend
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand,
+	public ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack usedStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand,
 															 BlockHitResult pHit) {
 		if (AdventureUtils.isAdventure(pPlayer))
-			return InteractionResult.PASS;
-		return onBlockEntityUse(pLevel, pPos, be -> be.applyDyeIfValid(pPlayer.getItemInHand(pHand)));
+			return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+		return ItemUtils.asItemResult(onBlockEntityUse(pLevel, pPos, be -> be.applyDyeIfValid(pPlayer.getItemInHand(pHand))));
 	}
 
 	public static int getBaseModelYRotationOf(BlockState state) {

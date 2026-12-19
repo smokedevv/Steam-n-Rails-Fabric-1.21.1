@@ -19,22 +19,20 @@
 package com.railwayteam.railways.util.packet;
 
 import com.railwayteam.railways.content.shadow_realm.ShadowRealm;
-import com.railwayteam.railways.mixin.AccessorTrainPacket;
 import com.railwayteam.railways.mixin.AccessorTrainRelocator;
 import com.railwayteam.railways.multiloader.S2CPacket;
 import com.simibubi.create.content.trains.entity.Train;
-import com.simibubi.create.content.trains.entity.TrainPacket;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 
 public record ShadowTrainRestorePacket(Train train) implements S2CPacket {
-    public ShadowTrainRestorePacket(FriendlyByteBuf buf) {
-        this(((AccessorTrainPacket) new TrainPacket(buf)).railways$getTrain());
+    public ShadowTrainRestorePacket(RegistryFriendlyByteBuf buf) {
+        this(Train.STREAM_CODEC.decode(buf));
     }
 
     @Override
-    public void write(FriendlyByteBuf buffer) {
-        new TrainPacket(train, true).write(buffer);
+    public void write(RegistryFriendlyByteBuf buffer) {
+        Train.STREAM_CODEC.encode(buffer, train);
     }
 
     @Override
@@ -43,7 +41,7 @@ public record ShadowTrainRestorePacket(Train train) implements S2CPacket {
             if (mc.player == null) return;
 
             AccessorTrainRelocator.railways$setRelocatingTrain(ShadowRealm.MARKER);
-            AccessorTrainRelocator.railways$setRelocatingOrigin(mc.player.position());
+            AccessorTrainRelocator.railways$setRelocatingOrigin(mc.player.blockPosition());
             AccessorTrainRelocator.railways$setRelocatingEntityId(-1);
             ShadowRealm.clientShadowRestoringTrain = train;
         });

@@ -53,6 +53,7 @@ import net.createmod.catnip.math.VecHelper;
 import net.createmod.catnip.nbt.NBTHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -97,28 +98,28 @@ public class TrackCouplerBlockEntity extends SmartBlockEntity implements Transfo
     }
 
     @Override
-    protected void write(CompoundTag tag, boolean clientPacket) {
-        super.write(tag, clientPacket);
+    protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
+        super.write(tag, registries, clientPacket);
         tag.putBoolean("EdgePointsOk", edgePointsOk);
         tag.putBoolean("Power", lastReportedPower);
         tag.putInt("AnalogOutput", lastAnalogOutput);
         tag.putInt("EdgeSpacing", edgeSpacing);
         tag.putInt("LastEdgeSpacing", lastEdgeSpacing);
         if (clientPacket && clientInfo != null)
-            tag.put("ClientInfo", clientInfo.write());
+            tag.put("ClientInfo", clientInfo.write(registries));
     }
 
     @Override
-    protected void read(CompoundTag tag, boolean clientPacket) {
-        super.read(tag, clientPacket);
+    protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
+        super.read(tag, registries, clientPacket);
         edgePointsOk = tag.getBoolean("EdgePointsOk");
         lastReportedPower = tag.getBoolean("Power");
         lastAnalogOutput = tag.getInt("AnalogOutput");
-        edgeSpacing = tag.getInt("EdgeSpacing");
         lastEdgeSpacing = tag.getInt("LastEdgeSpacing");
-        edgeSpacingScroll.setValue(edgeSpacing);
+        edgeSpacingScroll.setValue(tag.contains("EdgeSpacing") ? tag.getInt("EdgeSpacing") : 5);
+        edgeSpacing = edgeSpacingScroll.getValue();
         if (clientPacket && tag.contains("ClientInfo"))
-            clientInfo = new ClientInfo(tag.getCompound("ClientInfo"));
+            clientInfo = new ClientInfo(tag.getCompound("ClientInfo"), registries);
         invalidateRenderBoundingBox();
     }
 
@@ -132,12 +133,19 @@ public class TrackCouplerBlockEntity extends SmartBlockEntity implements Transfo
                 return "Coupler";
             }
         };
-        edgeSpacingScroll.between(3, 15);
-        edgeSpacingScroll.withFormatter(i -> String.valueOf(Component.translatable("railways.coupler.edge_spacing.meters")));
+        edgeSpacingScroll.between(3, maxSpacing());
+        // SmartBlockEntity invokes addBehaviours before subclass field initializers.
+        edgeSpacingScroll.value = 5;
         edgeSpacingScroll.withFormatter(i -> i + "m");
         edgeSpacingScroll.withCallback(i -> this.edgeSpacing = i);
         edgeSpacingScroll.requiresWrench();
         behaviours.add(edgeSpacingScroll);
+    }
+
+    private static int maxSpacing() {
+        var config = CRConfigs.server();
+        // Ponder can construct block entities before a server config is loaded.
+        return config != null && config.specification.isLoaded() ? config.maxCouplerSpacing.get() : 64;
     }
 
     @Override
@@ -241,6 +249,10 @@ public class TrackCouplerBlockEntity extends SmartBlockEntity implements Transfo
     @Override
     public void lazyTick() {
         super.lazyTick();
+        int maximum = maxSpacing();
+        edgeSpacingScroll.between(3, maximum);
+        if (edgeSpacing > maximum)
+            edgeSpacingScroll.setValue(maximum);
         if (level == null || level.isClientSide)
             return;
         BlockState trackState = edgePoint.getTrackBlockState();
@@ -296,12 +308,12 @@ public class TrackCouplerBlockEntity extends SmartBlockEntity implements Transfo
 
     protected void updateOK() {
         if (!isOkExceptGraph()) {
-            setError2(Component.literal("Wrong blocks or track shapes"));
+            setError2(Component.translatable("railways.tooltip.coupler.error.wrong_track"));
             edgePointsOk = false;
             return;
         }
         if (((AccessorTrackTargetingBehavior) secondEdgePoint).getTargetTrack().equals(BlockPos.ZERO) || ((AccessorTrackTargetingBehavior) edgePoint).getTargetTrack().equals(BlockPos.ZERO)) {
-            setError2(Component.literal("Missing edge point(s)"));
+            setError2(Component.translatable("railways.tooltip.coupler.error.missing_point"));
             edgePointsOk = false;
             return;
         }
@@ -309,13 +321,13 @@ public class TrackCouplerBlockEntity extends SmartBlockEntity implements Transfo
         TrackGraphLocation loc1 = edgePoint.determineGraphLocation();
         TrackGraphLocation loc2 = secondEdgePoint.determineGraphLocation();
         if (loc1 == null || loc2 == null) {
-            setError2(Component.literal("Edge point(s) missing graph location"));
+            setError2(Component.translatable("railways.tooltip.coupler.error.missing_graph"));
             edgePointsOk = false;
             return;
         }
 
         if (loc1.graph != loc2.graph) {
-            setError2(Component.literal("Edge points not on same graph"));
+            setError2(Component.translatable("railways.tooltip.coupler.error.different_graphs"));
             edgePointsOk = false;
             return;
         }
@@ -324,7 +336,7 @@ public class TrackCouplerBlockEntity extends SmartBlockEntity implements Transfo
         Couple<TrackNodeLocation> edgePointLocations = loc1.edge;
         Couple<TrackNodeLocation> secondEdgePointLocations = loc2.edge;
         if (edgePointLocations == null || secondEdgePointLocations == null) {
-            setError2(Component.literal("Edge point(s) missing edge location"));
+            setError2(Component.translatable("railways.tooltip.coupler.error.missing_edge"));
             edgePointsOk = false;
             return;
         }
@@ -332,7 +344,7 @@ public class TrackCouplerBlockEntity extends SmartBlockEntity implements Transfo
             edgePointsOk = edgePointLocations.getFirst().equals(secondEdgePointLocations.getFirst()) || edgePointLocations.getFirst().equals(secondEdgePointLocations.getSecond()) ||
                     edgePointLocations.getSecond().equals(secondEdgePointLocations.getFirst()) || edgePointLocations.getSecond().equals(secondEdgePointLocations.getSecond());
             if (!edgePointsOk)
-                setError2(Component.literal("Edge points not on same or adjacent edges"));
+                setError2(Component.translatable("railways.tooltip.coupler.error.not_adjacent"));
         } else {
             edgePointsOk = true;
         }
@@ -525,8 +537,8 @@ public class TrackCouplerBlockEntity extends SmartBlockEntity implements Transfo
 
     @Override
     protected AABB createRenderBoundingBox() {
-        return new AABB(worldPosition, edgePoint.getGlobalPosition())
-                .minmax(new AABB(worldPosition, secondEdgePoint.getGlobalPosition()))
+        return new AABB(Vec3.atLowerCornerOf(worldPosition), Vec3.atLowerCornerOf(edgePoint.getGlobalPosition()))
+                .minmax(new AABB(Vec3.atLowerCornerOf(worldPosition), Vec3.atLowerCornerOf(secondEdgePoint.getGlobalPosition())))
                 .inflate(2);
     }
 
@@ -590,25 +602,25 @@ public class TrackCouplerBlockEntity extends SmartBlockEntity implements Transfo
             error2 = te.error2;
         }
 
-        public ClientInfo(CompoundTag tag) {
+        public ClientInfo(CompoundTag tag, HolderLookup.Provider registries) {
             mode = NBTHelper.readEnum(tag, "mode", OperationMode.class);
             trainName1 = tag.getString("trainName1");
             trainName2 = tag.getString("trainName2");
             edgePointsOk = tag.getBoolean("edgePointsOk");
-            error = tag.contains("error") ? Component.Serializer.fromJson(tag.getString("error")) : null;
-            error2 = tag.contains("error2") ? Component.Serializer.fromJson(tag.getString("error2")) : null;
+            error = tag.contains("error") ? Component.Serializer.fromJson(tag.getString("error"), registries) : null;
+            error2 = tag.contains("error2") ? Component.Serializer.fromJson(tag.getString("error2"), registries) : null;
         }
 
-        public CompoundTag write() {
+        public CompoundTag write(HolderLookup.Provider registries) {
             CompoundTag tag = new CompoundTag();
             NBTHelper.writeEnum(tag, "mode", mode);
             tag.putString("trainName1", trainName1);
             tag.putString("trainName2", trainName2);
             tag.putBoolean("edgePointsOk", edgePointsOk);
             if (error != null)
-                tag.putString("error", Component.Serializer.toJson(error));
+                tag.putString("error", Component.Serializer.toJson(error, registries));
             if (error2 != null)
-                tag.putString("error2", Component.Serializer.toJson(error2));
+                tag.putString("error2", Component.Serializer.toJson(error2, registries));
             return tag;
         }
 

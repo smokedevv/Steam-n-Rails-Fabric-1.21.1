@@ -55,9 +55,12 @@ public abstract class MixinNixieTubeBlockEntity extends SmartBlockEntity impleme
     Inject right before signalState is set to null
      */
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
-    private void railways$handleOverride(CallbackInfo ci) { // needs to decrement override lasting on server and client
+    private void railways$handleOverride(CallbackInfo ci) {
         if (overrideLastingTicks > 0) {
-            overrideLastingTicks--;
+            // Display links refresh on server ticks. Client ticks can run much faster
+            // during lag and would otherwise clear an active signal between packets.
+            if (level != null && !level.isClientSide)
+                overrideLastingTicks--;
             ci.cancel();
             SignalBlockEntity signalBE = cachedSignalTE.get();
             if (signalBE != null && !signalBE.isRemoved()) {
@@ -65,6 +68,10 @@ public abstract class MixinNixieTubeBlockEntity extends SmartBlockEntity impleme
             }
         } else if (overrideLastingTicks == 0) {
             overrideLastingTicks--;
+            if (level != null && !level.isClientSide) {
+                CRPackets.PACKETS.sendTo(PlayerSelection.tracking(this),
+                    new OverridableSignalPacket(getBlockPos(), null, SignalBlockEntity.SignalState.INVALID, 0, false));
+            }
             cachedSignalTE.clear();
             signalState = null;
         }

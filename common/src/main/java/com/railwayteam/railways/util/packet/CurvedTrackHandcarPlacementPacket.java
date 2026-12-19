@@ -20,18 +20,17 @@ package com.railwayteam.railways.util.packet;
 
 import com.railwayteam.railways.content.handcar.HandcarItem;
 import com.railwayteam.railways.multiloader.C2SPacket;
-import com.railwayteam.railways.registry.CRTrackMaterials;
+import com.railwayteam.railways.content.handcar.HandcarBlock;
 import com.simibubi.create.AllSoundEvents;
 import com.simibubi.create.content.trains.graph.TrackGraphLocation;
 import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.BezierTrackPointLocation;
 import com.simibubi.create.content.trains.track.TrackBlockEntity;
-import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.content.trains.track.TrackTargetingBlockItem;
 import com.simibubi.create.foundation.utility.CreateLang;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -54,7 +53,7 @@ public class CurvedTrackHandcarPlacementPacket implements C2SPacket {
         this.slot = slot;
     }
 
-    public CurvedTrackHandcarPlacementPacket(FriendlyByteBuf buf) {
+    public CurvedTrackHandcarPlacementPacket(RegistryFriendlyByteBuf buf) {
         pos = buf.readBlockPos();
         targetPos = buf.readBlockPos();
         segment = buf.readVarInt();
@@ -63,7 +62,7 @@ public class CurvedTrackHandcarPlacementPacket implements C2SPacket {
     }
 
     @Override
-    public void write(FriendlyByteBuf buffer) {
+    public void write(RegistryFriendlyByteBuf buffer) {
         buffer.writeBlockPos(pos);
         buffer.writeBlockPos(targetPos);
         buffer.writeVarInt(segment);
@@ -79,26 +78,28 @@ public class CurvedTrackHandcarPlacementPacket implements C2SPacket {
             return;
 
         BezierConnection bc = be.getConnections().get(targetPos);
-        if (bc == null) return;
+        if (bc == null || !bc.isPrimary() || !HandcarBlock.supportsTrack(bc.getMaterial().trackType)) return;
+        // Match TrackBlockOutline's selectable segment window. The packet
+        // names the curve endpoint, but the actual click must be in reach.
+        if (segment < 0 || segment >= bc.getSegmentCount() - 1) return;
+        double reach = player.blockInteractionRange() + 3;
+        if (player.getEyePosition().distanceToSqr(bc.getPosition(bc.getSegmentT(segment + 1))) > reach * reach)
+            return;
 
         MutableObject<TrackTargetingBlockItem.OverlapResult> result = new MutableObject<>(null);
         MutableObject<TrackGraphLocation> resultLoc = new MutableObject<>(null);
-        HandcarItem.withGraphLocation(player.level, pos, front,
+        HandcarItem.withGraphLocation(player.level(), pos, front,
             new BezierTrackPointLocation(targetPos, segment), (overlap, location) -> {
                 result.setValue(overlap);
                 resultLoc.setValue(location);
             });
-
-        TrackMaterial.TrackType trackType = bc.getMaterial().trackType;
-        if (!(trackType == TrackMaterial.TrackType.STANDARD || trackType == CRTrackMaterials.CRTrackType.UNIVERSAL))
-            return;
 
         if (result.getValue() == null) return;
 
         if (result.getValue().feedback != null) {
             player.displayClientMessage(CreateLang.translateDirect(result.getValue().feedback)
                 .withStyle(ChatFormatting.RED), true);
-            AllSoundEvents.DENY.play(player.level, null, pos, .5f, 1);
+            AllSoundEvents.DENY.play(player.level(), null, pos, .5f, 1);
             return;
         }
 
@@ -106,7 +107,7 @@ public class CurvedTrackHandcarPlacementPacket implements C2SPacket {
         if (loc == null)
             return;
 
-        if (handcarItem.placeHandcar(loc, player.level, player, pos)) {
+        if (handcarItem.placeHandcar(loc, player.level(), player, pos)) {
             if (!player.isCreative())
                 stack.shrink(1);
         }
@@ -114,8 +115,8 @@ public class CurvedTrackHandcarPlacementPacket implements C2SPacket {
 
     @Override
     public void handle(ServerPlayer sender) {
-        Level world = sender.level;
-        if (world == null || !world.isLoaded(pos))
+        Level world = sender.level();
+        if (sender.isSpectator() || !world.isLoaded(pos) || !sender.mayInteract(world, pos))
             return;
         if (!pos.closerThan(sender.blockPosition(), 64))
             return;

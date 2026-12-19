@@ -37,7 +37,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
 
-import static com.railwayteam.railways.multiloader.PlatformAbstractionHelper.enumArgument;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
@@ -51,14 +50,14 @@ public class CountPaintCommand {
             .requires(cs -> cs.hasPermission(2))
             .then(argument("from", BlockPosArgument.blockPos())
                 .then(argument("to", BlockPosArgument.blockPos())
-                    .then(argument("color", enumArgument(PalettesColor.class))
+                    .then(PaintColorArgument.argument("color")
                         .executes(ctx -> countColor(
                             ctx.getSource(),
                             BoundingBox.fromCorners(
                                 BlockPosArgument.getLoadedBlockPos(ctx, "from"),
                                 BlockPosArgument.getLoadedBlockPos(ctx, "to")
                             ),
-                            ctx.getArgument("color", PalettesColor.class),
+                            PaintColorArgument.get(ctx, "color"),
                             null
                         ))
                         .then(literal("where")
@@ -69,7 +68,7 @@ public class CountPaintCommand {
                                         BlockPosArgument.getLoadedBlockPos(ctx, "from"),
                                         BlockPosArgument.getLoadedBlockPos(ctx, "to")
                                     ),
-                                    ctx.getArgument("color", PalettesColor.class),
+                                    PaintColorArgument.get(ctx, "color"),
                                     BlockPredicateArgument.getBlockPredicate(ctx, "block_filter")
                                 ))
                             )

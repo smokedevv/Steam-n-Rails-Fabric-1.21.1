@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "Desacoplado de %s",
   "block.create.railway_casing.tooltip": "REVESTIMENTO DE COMBOIO",
   "block.create.railway_casing.tooltip.summary": "Pressione a tecla _Abrir Bogey Menu_ (padrão _ALT_) para selecionar o _estilo bogey_ para colocar.",
   "block.create.track_station.tooltip": "ESTAÇÃO DE COMBOIO",

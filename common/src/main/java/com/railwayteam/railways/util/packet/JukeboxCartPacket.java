@@ -23,7 +23,7 @@ import com.railwayteam.railways.multiloader.S2CPacket;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -37,15 +37,15 @@ public class JukeboxCartPacket implements S2CPacket {
     record = disc;
   }
 
-  public JukeboxCartPacket(FriendlyByteBuf buf) {
+  public JukeboxCartPacket(RegistryFriendlyByteBuf buf) {
     id = buf.readInt();
-    record = buf.readItem();
+    record = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
   }
 
   @Override
-  public void write(FriendlyByteBuf buffer) {
+  public void write(RegistryFriendlyByteBuf buffer) {
     buffer.writeInt(this.id);
-    buffer.writeItem(this.record);
+    ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, record);
   }
 
   @Override

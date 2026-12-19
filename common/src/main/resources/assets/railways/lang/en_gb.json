@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "Split off from: %s",
   "block.create.railway_casing.tooltip": "TRAIN CASING",
   "block.create.railway_casing.tooltip.summary": "Press the _Open Bogie Menu_ key (default _ALT_) to select the _bogie style_ to place.",
   "block.create.track_station.tooltip": "TRAIN STATION",

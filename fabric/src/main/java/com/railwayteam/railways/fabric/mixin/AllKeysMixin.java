@@ -10,8 +10,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(AllKeys.class)
 public class AllKeysMixin {
-    @Inject(method = "register", at = @At(value = "INVOKE", target = "Lnet/fabricmc/fabric/api/client/keybinding/v1/KeyBindingHelper;registerKeyBinding(Lnet/minecraft/client/KeyMapping;)Lnet/minecraft/client/KeyMapping;"))
-    private static void railways$addCreateKeysToNonConflictSet(CallbackInfo ci, @Local AllKeys key) {
-        CRKeys.NON_CONFLICTING_KEYMAPPINGS.add(key.getKeybind());
+    @Inject(method = "register", at = @At("RETURN"), remap = false)
+    private static void railways$addCreateKeysToNonConflictSet(CallbackInfo ci) {
+        for (AllKeys key : AllKeys.values())
+            if (key.getKeybind() != null) CRKeys.NON_CONFLICTING_KEYMAPPINGS.add(key.getKeybind());
     }
 }

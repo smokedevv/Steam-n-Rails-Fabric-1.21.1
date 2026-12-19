@@ -57,8 +57,8 @@ public class ConductorFakePlayerFabric extends FakePlayer implements IConductorH
 	}
 
 	@Override
-	public float getEyeHeight(@NotNull Pose pose) {
-		return 0;
+	public net.minecraft.world.entity.EntityDimensions getDefaultDimensions(@NotNull Pose pose) {
+		return super.getDefaultDimensions(pose).withEyeHeight(0);
 	}
 
 	@Override
@@ -78,7 +78,7 @@ public class ConductorFakePlayerFabric extends FakePlayer implements IConductorH
 
 	@Override
 	@NotNull
-	public ItemStack eat(@NotNull Level world, ItemStack stack) {
+	public ItemStack eat(@NotNull Level world, ItemStack stack, net.minecraft.world.food.FoodProperties food) {
 		stack.shrink(1);
 		return stack;
 	}

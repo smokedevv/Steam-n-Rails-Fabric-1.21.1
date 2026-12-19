@@ -25,7 +25,7 @@ import com.simibubi.create.content.trains.bogey.BogeySizes;
 import com.simibubi.create.content.trains.bogey.BogeySizes.BogeySize;
 import com.simibubi.create.content.trains.bogey.BogeyStyle;
 import net.createmod.catnip.data.Pair;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.NotNull;
@@ -45,7 +45,7 @@ public class BogeyStyleSelectionPacket implements C2SPacket {
         this.size = size;
     }
 
-    public BogeyStyleSelectionPacket(FriendlyByteBuf buf) {
+    public BogeyStyleSelectionPacket(RegistryFriendlyByteBuf buf) {
         ResourceLocation loc = buf.readResourceLocation();
         style = AllBogeyStyles.BOGEY_STYLES.getOrDefault(loc, AllBogeyStyles.STANDARD);
         if (buf.readBoolean()) {
@@ -59,7 +59,7 @@ public class BogeyStyleSelectionPacket implements C2SPacket {
     }
 
     @Override
-    public void write(FriendlyByteBuf buffer) {
+    public void write(RegistryFriendlyByteBuf buffer) {
         buffer.writeResourceLocation(style.id);
         buffer.writeBoolean(size != null);
         if (size != null)

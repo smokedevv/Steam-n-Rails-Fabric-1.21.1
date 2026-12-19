@@ -19,12 +19,12 @@
 package com.railwayteam.railways.multiloader.fluid.fabric;
 
 import com.railwayteam.railways.annotation.multiloader.ImplClass;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import com.simibubi.create.foundation.transfer.fluid.FluidStack;
 
 @ImplClass
 public class FluidUnitsImpl {
     @SuppressWarnings("UnstableApiUsage")
     public static long bucket() {
-        return FluidConstants.BUCKET;
+        return FluidStack.BUCKET_VOLUME;
     }
 }

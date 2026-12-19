@@ -37,7 +37,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = TrackEdgePoint.class, remap = false)
 public abstract class MixinTrackEdgePoint {
-    @Shadow public abstract void write(CompoundTag nbt, DimensionPalette dimensions);
+    @Shadow public abstract void write(CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registries, DimensionPalette dimensions);
 
     @Shadow public abstract EdgePointType<?> getType();
 
@@ -48,7 +48,7 @@ public abstract class MixinTrackEdgePoint {
             return;
         CompoundTag migrationData = new CompoundTag();
         DimensionPalette dimensions = new DimensionPalette();
-        write(migrationData, dimensions);
+        write(migrationData, level.registryAccess(), dimensions);
         dimensions.write(migrationData);
         behaviour.invalidateEdgePoint(migrationData);
     }

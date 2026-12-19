@@ -30,22 +30,6 @@ import org.jetbrains.annotations.Nullable;
 
 public class MountedToolboxImpl {
 	public static void openMenu(ServerPlayer player, MountedToolbox toolbox) {
-		player.openMenu(new ExtendedScreenHandlerFactory() {
-			@Override
-			public void writeScreenOpeningData(ServerPlayer player, FriendlyByteBuf buf) {
-				toolbox.sendToMenu(buf);
-			}
-
-			@Override
-			public Component getDisplayName() {
-				return toolbox.getDisplayName();
-			}
-
-			@Nullable
-			@Override
-			public AbstractContainerMenu createMenu(int i, Inventory inventory, Player player) {
-				return toolbox.createMenu(i, inventory, player);
-			}
-		});
+		player.openMenu(toolbox, toolbox::sendToMenu);
 	}
 }

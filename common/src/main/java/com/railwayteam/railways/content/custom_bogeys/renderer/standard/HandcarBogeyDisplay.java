@@ -21,6 +21,7 @@ package com.railwayteam.railways.content.custom_bogeys.renderer.standard;
 import com.railwayteam.railways.content.custom_bogeys.renderer.unified.BogeyDisplay;
 import com.railwayteam.railways.content.custom_bogeys.renderer.unified.ElementProvider;
 import com.railwayteam.railways.content.handcar.ik.DoubleArmIK;
+import com.railwayteam.railways.registry.CRTrackMaterials.CRTrackType;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import dev.engine_room.flywheel.lib.transform.Affine;
 import net.createmod.catnip.data.Iterate;
@@ -43,6 +44,7 @@ public class HandcarBogeyDisplay implements BogeyDisplay.EntityAware {
     private final Affine<?> smallCog;
 
     private boolean firstPerson = false;
+    private float axleScale = 1;
 
     public HandcarBogeyDisplay(ElementProvider<?> prov) {
         wheels = prov.create(HANDCAR_WHEELS, 2);
@@ -57,6 +59,14 @@ public class HandcarBogeyDisplay implements BogeyDisplay.EntityAware {
     @Override
     public void entityUpdate(CarriageContraptionEntity cce) {
         firstPerson = false;
+        axleScale = 1;
+        var carriage = cce.getCarriage();
+        if (carriage != null && carriage.getLeadingPoint().edge != null) {
+            var type = carriage.getLeadingPoint().edge.getTrackMaterial().trackType;
+            // The handcar model combines each axle and its two wheels in one mesh.
+            if (type == CRTrackType.WIDE_GAUGE) axleScale = 1.5f;
+            if (type == CRTrackType.NARROW_GAUGE) axleScale = 0.5f;
+        }
 
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
@@ -129,6 +139,7 @@ public class HandcarBogeyDisplay implements BogeyDisplay.EntityAware {
 
         for (int side : Iterate.positiveAndNegative) {
             wheels[(side + 1) / 2]
+                    .scale(axleScale, 1, 1)
                     .translate(0, 12 / 16f, side)
                     .rotateXDegrees(wheelAngle)
                     .translate(0, -12 / 16f, 0);

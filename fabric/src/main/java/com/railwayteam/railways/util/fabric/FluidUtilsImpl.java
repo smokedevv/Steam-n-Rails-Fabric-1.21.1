@@ -22,7 +22,7 @@ import com.railwayteam.railways.annotation.multiloader.ImplClass;
 import com.railwayteam.railways.content.fuel.tank.FuelTankBlockEntity;
 import com.simibubi.create.content.processing.recipe.ProcessingRecipe;
 import com.simibubi.create.content.processing.recipe.ProcessingRecipeBuilder;
-import io.github.fabricators_of_create.porting_lib.fluids.FluidStack;
+import com.simibubi.create.foundation.transfer.fluid.FluidStack;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -51,7 +51,10 @@ public class FluidUtilsImpl {
         return fluid;
     }
 
-    public static void addFluidOutput(ProcessingRecipeBuilder<ProcessingRecipe<?>> b, Fluid fluid, long amount, @Nullable CompoundTag nbt) {
-        b.withFluidOutputs(new FluidStack(fluid, amount, nbt));
+    public static void addFluidOutput(ProcessingRecipeBuilder<?, ?, ?> b, Fluid fluid, long amount, @Nullable CompoundTag nbt) {
+        FluidStack output = new FluidStack(fluid, Math.toIntExact(amount));
+        if (nbt != null) output.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                net.minecraft.world.item.component.CustomData.of(nbt));
+        b.withFluidOutputs(output);
     }
 }

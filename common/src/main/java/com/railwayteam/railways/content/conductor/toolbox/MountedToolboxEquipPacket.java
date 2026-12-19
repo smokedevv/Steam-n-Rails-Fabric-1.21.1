@@ -18,6 +18,7 @@
 
 package com.railwayteam.railways.content.conductor.toolbox;
 
+import com.railwayteam.railways.util.TrainPermissions;
 import com.railwayteam.railways.content.conductor.ConductorEntity;
 import com.railwayteam.railways.mixin.AccessorToolboxBlockEntity;
 import com.railwayteam.railways.mixin.AccessorToolboxInventory;
@@ -29,7 +30,7 @@ import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -47,7 +48,7 @@ public class MountedToolboxEquipPacket implements C2SPacket {
 		this.hotbarSlot = hotbarSlot;
 	}
 
-	public MountedToolboxEquipPacket(FriendlyByteBuf buffer) {
+	public MountedToolboxEquipPacket(RegistryFriendlyByteBuf buffer) {
 		if (buffer.readBoolean())
 			toolboxCarrierId = buffer.readInt();
 		slot = buffer.readVarInt();
@@ -55,7 +56,7 @@ public class MountedToolboxEquipPacket implements C2SPacket {
 	}
 
 	@Override
-	public void write(FriendlyByteBuf buffer) {
+	public void write(RegistryFriendlyByteBuf buffer) {
 		buffer.writeBoolean(toolboxCarrierId != null);
 		if (toolboxCarrierId != null)
 			buffer.writeInt(toolboxCarrierId);
@@ -65,7 +66,7 @@ public class MountedToolboxEquipPacket implements C2SPacket {
 
 	@Override
 	public void handle(ServerPlayer player) {
-		Level world = player.level;
+		Level world = player.level();
 		if (hotbarSlot < 0 || hotbarSlot >= 9) return;
 
 		if (toolboxCarrierId == null) {
@@ -86,7 +87,8 @@ public class MountedToolboxEquipPacket implements C2SPacket {
 			return;
 
 		MountedToolbox toolbox = conductorEntity.getToolbox();
-		if (toolbox == null)
+		if (toolbox == null || toolbox.isRemoved() || !conductorEntity.isAlive()
+                || !TrainPermissions.canInteractWithPassenger(player, conductorEntity))
 			return;
 
 		ToolboxHandler.unequip(player, hotbarSlot, false);

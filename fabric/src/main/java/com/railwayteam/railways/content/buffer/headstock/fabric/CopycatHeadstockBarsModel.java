@@ -35,9 +35,9 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.function.Supplier;
 
-public class CopycatHeadstockBarsModel extends CopycatModel {
+public class CopycatHeadstockBarsModel extends net.fabricmc.fabric.api.renderer.v1.model.ForwardingBakedModel {
     public CopycatHeadstockBarsModel(BakedModel originalModel) {
-        super(originalModel);
+        this.wrapped = originalModel;
     }
 
     @Override
@@ -46,22 +46,7 @@ public class CopycatHeadstockBarsModel extends CopycatModel {
     }
 
     public void emitBlockQuadsInner(BlockAndTintGetter blockView, BlockState state, BlockPos pos, Supplier<RandomSource> randomSupplier, RenderContext context, BlockState material, boolean[] cullFaceRemovalData, boolean[] occlusionData) {
-        CullFaceRemovalData actualCullFaceRemovalData = new CullFaceRemovalData();
-        OcclusionData actualOcclusionData = new OcclusionData();
-        for (int i = 0; i < 6; i++) {
-            if (cullFaceRemovalData[i]) {
-                actualCullFaceRemovalData.remove(Direction.from3DDataValue(i));
-            }
-            if (occlusionData[i]) {
-                actualOcclusionData.occlude(Direction.from3DDataValue(i));
-            }
-        }
-        emitBlockQuadsInner(blockView, state, pos, randomSupplier, context, material, actualCullFaceRemovalData, actualOcclusionData);
-    }
-
-    @Override
-    protected void emitBlockQuadsInner(BlockAndTintGetter blockView, BlockState state, BlockPos pos, Supplier<RandomSource> randomSupplier, RenderContext context, BlockState material, CullFaceRemovalData cullFaceRemovalData, OcclusionData occlusionData) {
-        BakedModel model = getModelOf(material);
+        BakedModel model = CopycatModel.getModelOf(material);
         TextureAtlasSprite mainTargetSprite = model.getParticleIcon();
 
         SpriteFinder spriteFinder = SpriteFinder.get(Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS));
@@ -88,7 +73,7 @@ public class CopycatHeadstockBarsModel extends CopycatModel {
                 targetSprite = mainTargetSprite;
             }
 
-            if (cullFaceRemovalData.shouldRemove(quad.cullFace())) {
+            if (cullFace != null && cullFaceRemovalData[cullFace.get3DDataValue()]) {
                 quad.cullFace(null);
             }
 

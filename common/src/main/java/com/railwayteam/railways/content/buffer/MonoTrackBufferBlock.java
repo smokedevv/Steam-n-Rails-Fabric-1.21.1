@@ -38,6 +38,11 @@ import java.util.Locale;
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
 public class MonoTrackBufferBlock extends WoodVariantTrackBufferBlock {
+    @Override
+    protected com.mojang.serialization.MapCodec<MonoTrackBufferBlock> codec() {
+        return simpleCodec(MonoTrackBufferBlock::new);
+    }
+
     public static final EnumProperty<Style> STYLE = EnumProperty.create("style", Style.class);
     public static final BooleanProperty UPSIDE_DOWN = MonoBogeyBlock.UPSIDE_DOWN;
 

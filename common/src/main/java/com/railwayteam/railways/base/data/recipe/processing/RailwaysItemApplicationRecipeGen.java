@@ -23,6 +23,8 @@ import com.railwayteam.railways.base.data.compat.emi.EmiRecipeDefaultsGen;
 import com.railwayteam.railways.base.data.recipe.EnumRecipeList.PalettesRecipeList;
 import com.railwayteam.railways.registry.CRPalettes.Styles;
 import com.simibubi.create.AllRecipeTypes;
+import com.simibubi.create.content.kinetics.deployer.ManualApplicationRecipe;
+import com.simibubi.create.content.kinetics.deployer.ItemApplicationRecipe;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
 
@@ -47,5 +49,10 @@ public class RailwaysItemApplicationRecipeGen extends RailwaysProcessingRecipeGe
     @Override
     protected AllRecipeTypes getRecipeType() {
         return AllRecipeTypes.ITEM_APPLICATION;
+    }
+
+    @Override
+    protected ItemApplicationRecipe.Builder<ManualApplicationRecipe> builder(ResourceLocation id) {
+        return new ItemApplicationRecipe.Builder<>(ManualApplicationRecipe::new, id);
     }
 }

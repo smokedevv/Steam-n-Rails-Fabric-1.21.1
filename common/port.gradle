@@ -1,0 +1,16 @@
+architectury { common('fabric') }
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+    exclude '.cache/**', 'assets/create/**', '**/*.bbmodel', '**/TODO.txt'
+}
+def info = tasks.register('generateBuildInfo', Copy) {
+    from 'src/main/java-templates'
+    into layout.buildDirectory.dir('generated/buildInfo')
+    rename { it.replace('.peb','') }
+    filter { it.replace('{{ version }}', project.version.toString())
+        .replace('{{ gitCommit | default("unknown") }}','"unknown"')
+        .replace('{{ includeDevCommands | default(false) }}','false') }
+}
+sourceSets.main.java.srcDir(info)
+processResources { exclude 'resourcepacks/**' }
+apply from: file('../gradle/railways-data.gradle')

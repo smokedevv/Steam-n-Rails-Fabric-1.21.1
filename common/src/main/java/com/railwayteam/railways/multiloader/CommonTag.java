@@ -22,7 +22,7 @@ import com.railwayteam.railways.Railways;
 import com.railwayteam.railways.base.data.CRTagGen;
 import com.tterrag.registrate.providers.RegistrateTagsProvider;
 import net.minecraft.core.Registry;
-import net.minecraft.data.tags.TagsProvider.TagAppender;
+import com.tterrag.registrate.providers.RegistrateTagsProvider.TagAppender;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -51,8 +51,8 @@ public class CommonTag<T> {
 		return new CommonTag<>(
 				registry,
 				Railways.asResource("internal/" + common),
-				new ResourceLocation("c", fabric),
-				new ResourceLocation("forge", forge)
+				ResourceLocation.fromNamespaceAndPath("c", fabric),
+				ResourceLocation.fromNamespaceAndPath("forge", forge)
 		);
 	}
 

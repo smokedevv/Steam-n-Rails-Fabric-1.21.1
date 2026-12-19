@@ -18,24 +18,26 @@
 
 package com.railwayteam.railways.fabric.mixin;
 
-import com.google.common.collect.Iterators;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.railwayteam.railways.config.CRConfigs;
 import com.railwayteam.railways.registry.CRTags;
 import com.simibubi.create.content.trains.entity.Train;
-import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
-import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-import java.util.Iterator;
-
 @Mixin(Train.class)
 public class TrainMixin {
-    @SuppressWarnings("unchecked")
-    @ModifyExpressionValue(method = "burnFuel", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/api/contraption/storage/item/MountedItemStorageWrapper;nonEmptyViews()Ljava/lang/Iterable;"), remap = false)
-    private <T> Iterable<? extends StorageView<T>> railways$disableFuelConsumptionBasedOnTag(Iterable<? extends StorageView<T>> original) {
-        return () -> (Iterator<StorageView<T>>) Iterators.filter(original.iterator(), it ->
-                !((ItemVariant) it.getResource()).getItem().getDefaultInstance().is(CRTags.AllItemTags.NOT_TRAIN_FUEL.tag)
-        );
+    @ModifyExpressionValue(method = "burnFuel", at = @At(value = "INVOKE",
+        target = "Lcom/simibubi/create/foundation/transfer/item/IItemHandlerModifiable;extractItem(IIZ)Lnet/minecraft/world/item/ItemStack;"))
+    private ItemStack railways$filterFuel(ItemStack stack) {
+        return stack.is(CRTags.AllItemTags.NOT_TRAIN_FUEL.tag) ? ItemStack.EMPTY : stack;
+    }
+
+    @ModifyExpressionValue(method = "burnFuel", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/item/ItemStack;getBurnTime(Lnet/minecraft/world/item/crafting/RecipeType;)I"))
+    private int railways$scaleSolidFuel(int ticks) {
+        if (ticks <= 0) return ticks;
+        return Math.ceilDiv(ticks, CRConfigs.server().realism.solidFuelConsumptionMultiplier.get());
     }
 }

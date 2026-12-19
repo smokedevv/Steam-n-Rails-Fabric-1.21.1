@@ -42,6 +42,11 @@ import java.util.Locale;
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
 public class LinkPinBlock extends AbstractDyeableSingleBufferBlock implements BlockStateBlockItemGroup.GroupedBlock {
+    @Override
+    protected com.mojang.serialization.MapCodec<LinkPinBlock> codec() {
+        return simpleCodec(LinkPinBlock::new);
+    }
+
     public static final EnumProperty<Style> STYLE = EnumProperty.create("style", Style.class);
 
     public LinkPinBlock(Properties properties) {
@@ -111,7 +116,7 @@ public class LinkPinBlock extends AbstractDyeableSingleBufferBlock implements Bl
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
+    public ItemStack getCloneItemStack(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState state) {
         return CRBlocks.LINK_AND_PIN_GROUP.get(state.getValue(STYLE)).asStack();
     }
 }

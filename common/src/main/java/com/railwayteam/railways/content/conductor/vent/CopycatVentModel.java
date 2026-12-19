@@ -19,6 +19,9 @@
 package com.railwayteam.railways.content.conductor.vent;
 
 import com.simibubi.create.content.decoration.copycat.CopycatModel;
+import com.simibubi.create.foundation.model.data.ModelData;
+import com.railwayteam.railways.registry.CRBlocks;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
@@ -28,6 +31,24 @@ public abstract class CopycatVentModel extends CopycatModel {
     protected static final AABB CUBE_AABB = new AABB(BlockPos.ZERO);
     public CopycatVentModel(BakedModel originalModel) {
         super(originalModel);
+    }
+
+    // Vanilla breaking particles use the no-data overload, even after the
+    // block entity is gone. The hidden vent wraps air, which has no sprite.
+    @Override
+    public TextureAtlasSprite getParticleIcon() {
+        var visible = CRBlocks.CONDUCTOR_VENT.getDefaultState().setValue(VentBlock.CONDUCTOR_VISIBLE, true);
+        var model = getModelOf(visible);
+        return model instanceof CopycatVentModel vent
+            ? vent.originalModel.getParticleIcon()
+            : model.getParticleIcon();
+    }
+
+    @Override
+    public TextureAtlasSprite getParticleIcon(ModelData data) {
+        return data == null || data.get(MATERIAL_PROPERTY) == null
+            ? getParticleIcon()
+            : super.getParticleIcon(data);
     }
 
     @ExpectPlatform

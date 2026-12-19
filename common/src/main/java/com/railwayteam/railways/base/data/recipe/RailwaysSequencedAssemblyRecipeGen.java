@@ -19,7 +19,6 @@
 package com.railwayteam.railways.base.data.recipe;
 
 import com.railwayteam.railways.Railways;
-import com.railwayteam.railways.mixin.AccessorIngredient$TagValue;
 import com.railwayteam.railways.registry.CRItems;
 import com.railwayteam.railways.registry.CRTrackMaterials;
 import com.simibubi.create.AllTags;
@@ -28,7 +27,6 @@ import com.simibubi.create.content.kinetics.press.PressingRecipe;
 import com.simibubi.create.content.kinetics.saw.CuttingRecipe;
 import com.simibubi.create.content.processing.sequenced.SequencedAssemblyRecipeBuilder;
 import com.simibubi.create.content.trains.track.TrackMaterial;
-import com.simibubi.create.foundation.data.recipe.CommonMetal;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -37,7 +35,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 import java.util.function.Function;
-import java.util.stream.Stream;
 
 import static com.railwayteam.railways.compat.tracks.TrackCompatUtils.TRACK_COMPAT_MODS;
 
@@ -112,18 +109,7 @@ public class RailwaysSequencedAssemblyRecipeGen extends RailwaysRecipeProvider {
                     if (sleeperIngredient.isEmpty()) continue;
                     if (baseMaterial.railsIngredient.isEmpty()) continue;
 
-                    Ingredient railsIngredient = baseMaterial.railsIngredient;
-                    if (railsIngredient.values.length == 2 && Arrays.stream(railsIngredient.values).allMatch((value) -> {
-                        return value instanceof Ingredient.TagValue tagValue
-                            && (((AccessorIngredient$TagValue)tagValue).getTag().equals(CommonMetal.IRON.nuggets)
-                            || ((AccessorIngredient$TagValue)tagValue).getTag().equals(CommonMetal.ZINC.nuggets));
-                    })) {
-                        railsIngredient = Ingredient.fromValues(Stream.of(
-                            AccessorIngredient$TagValue.railways$create(Ingredients.ironNugget()),
-                            AccessorIngredient$TagValue.railways$create(Ingredients.zincNugget())));
-                    }
-
-                    Ingredient finalRailsIngredient = railsIngredient;
+                    Ingredient finalRailsIngredient = baseMaterial.railsIngredient;
                     TRACKS.put(material, create(
                         "track_" + (material.id.getNamespace().equals(Railways.MOD_ID)
                             ? "" : material.id.getNamespace()+"_") + material.resourceName(),
@@ -139,18 +125,7 @@ public class RailwaysSequencedAssemblyRecipeGen extends RailwaysRecipeProvider {
                 continue;
             }
 
-            Ingredient railsIngredient = material.railsIngredient;
-            if (railsIngredient.values.length == 2 && Arrays.stream(railsIngredient.values).allMatch((value) -> {
-                return value instanceof Ingredient.TagValue tagValue
-                    && (((AccessorIngredient$TagValue) tagValue).getTag().equals(CommonMetal.ZINC.nuggets)
-                    || ((AccessorIngredient$TagValue) tagValue).getTag().equals(CommonMetal.IRON.nuggets));
-            })) {
-                railsIngredient = Ingredient.fromValues(Stream.of(
-                    AccessorIngredient$TagValue.railways$create(Ingredients.ironNugget()),
-                    AccessorIngredient$TagValue.railways$create(Ingredients.zincNugget())));
-            }
-
-            Ingredient finalRailsIngredient = railsIngredient;
+            Ingredient finalRailsIngredient = material.railsIngredient;
 
             TRACKS.put(material, create(
                 "track_" + (material.id.getNamespace().equals(Railways.MOD_ID)

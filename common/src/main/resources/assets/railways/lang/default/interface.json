@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "Split off from: %s",
   "create.railways.semaphore.search_mode": "Signal Search Direction",
   "create.railways.semaphore.search_mode.search_down": "Down",
   "create.railways.semaphore.search_mode.search_up": "Up",
@@ -179,5 +180,13 @@
   "railways.keyinfo.cycle_menu": "Open Cycle Menu",
 
   "create.train.status.railways.shadow_realm.banished": "Banished to the Shadow Realm",
-  "create.train.status.railways.shadow_realm.restored": "Restored from the Shadow Realm"
+  "create.train.status.railways.shadow_realm.restored": "Restored from the Shadow Realm",
+  "railways.tooltip.coupler.error.wrong_track": "Wrong blocks or track shapes",
+  "railways.tooltip.coupler.error.missing_point": "Missing edge point(s)",
+  "railways.tooltip.coupler.error.missing_graph": "Edge point(s) missing graph location",
+  "railways.tooltip.coupler.error.different_graphs": "Edge points not on same graph",
+  "railways.tooltip.coupler.error.missing_edge": "Edge point(s) missing edge location",
+  "railways.tooltip.coupler.error.not_adjacent": "Edge points not on same or adjacent edges",
+  "railways.network.invalid_selection": "Invalid selection for this item group",
+  "railways.network.version_mismatch": "Steam ’n’ Rails uses different network formats on the client and server. Install the same mod version on both."
 }

@@ -19,6 +19,7 @@
 package com.railwayteam.railways.content.conductor.toolbox;
 
 import com.railwayteam.railways.Railways;
+import com.railwayteam.railways.util.TrainPermissions;
 import com.railwayteam.railways.content.conductor.ConductorEntity;
 import com.railwayteam.railways.registry.CRContainerTypes;
 import com.simibubi.create.content.equipment.toolbox.ToolboxBlockEntity;
@@ -27,7 +28,7 @@ import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour
 import com.simibubi.create.foundation.blockEntity.behaviour.animatedContainer.AnimatedContainerBehaviour;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -36,7 +37,7 @@ import net.minecraft.world.inventory.MenuType;
 public class MountedToolboxContainer extends ToolboxMenu {
   private ConductorEntity conductor;
 
-  public MountedToolboxContainer(MenuType<?> type, int id, Inventory inv, FriendlyByteBuf extraData) {
+  public MountedToolboxContainer(MenuType<?> type, int id, Inventory inv, RegistryFriendlyByteBuf extraData) {
     super(type, id, inv, extraData);
   }
 
@@ -57,7 +58,7 @@ public class MountedToolboxContainer extends ToolboxMenu {
   }
 
   @Override
-  protected ToolboxBlockEntity createOnClient(FriendlyByteBuf extraData) {
+  protected ToolboxBlockEntity createOnClient(RegistryFriendlyByteBuf extraData) {
     int conductorId = extraData.readVarInt();
     ClientLevel world = Minecraft.getInstance().level;
     Entity entity = world.getEntity(conductorId);
@@ -66,12 +67,15 @@ public class MountedToolboxContainer extends ToolboxMenu {
       return null;
     }
     MountedToolbox toolbox = conductor.getOrCreateToolboxHolder();
-    toolbox.read(extraData.readNbt(), true);
+    toolbox.read(extraData.readNbt(), toolbox.getParent().registryAccess(), true);
     return toolbox;
   }
 
   @Override
   public boolean stillValid(Player player) {
-    return player.distanceToSqr(conductor) < 8 * 8;
+    return conductor != null && conductor.isAlive() && player.level() == conductor.level()
+        && contentHolder != null && conductor.getToolbox() == contentHolder && !contentHolder.isRemoved()
+        && TrainPermissions.canInteractWithPassenger(player, conductor)
+        && player.distanceToSqr(conductor) < 8 * 8;
   }
 }

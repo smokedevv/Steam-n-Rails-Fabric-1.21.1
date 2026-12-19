@@ -18,6 +18,8 @@
 
 package com.railwayteam.railways.content.buffer;
 
+import com.railwayteam.railways.util.ItemUtils;
+import net.minecraft.world.ItemInteractionResult;
 import com.railwayteam.railways.registry.CRBlockEntities;
 import com.railwayteam.railways.util.AdventureUtils;
 import net.minecraft.MethodsReturnNonnullByDefault;
@@ -51,13 +53,13 @@ public abstract class WoodVariantTrackBufferBlock extends TrackBufferBlock<WoodV
 
     @SuppressWarnings("deprecation")
     @Override
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand,
+    public ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack usedStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand,
                                  BlockHitResult pHit) {
         if (AdventureUtils.isAdventure(pPlayer))
-            return InteractionResult.PASS;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         InteractionResult result = onBlockEntityUse(pLevel, pPos, be -> be.applyMaterialIfValid(pPlayer.getItemInHand(pHand)));
         if (result.consumesAction())
-            return result;
-        return super.use(pState, pLevel, pPos, pPlayer, pHand, pHit);
+            return ItemUtils.asItemResult(result);
+        return super.useItemOn(usedStack, pState, pLevel, pPos, pPlayer, pHand, pHit);
     }
 }

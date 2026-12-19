@@ -39,7 +39,7 @@ import com.simibubi.create.content.trains.entity.CarriageContraption;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.Navigation;
 import com.simibubi.create.content.trains.entity.Train;
-import com.simibubi.create.content.trains.entity.TrainPacket;
+import com.simibubi.create.content.trains.entity.AddTrainPacket;
 import com.simibubi.create.content.trains.entity.TravellingPoint;
 import com.simibubi.create.content.trains.graph.TrackNode;
 import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
@@ -49,6 +49,7 @@ import net.createmod.catnip.data.Couple;
 import net.createmod.catnip.data.Pair;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -62,6 +63,18 @@ import java.util.UUID;
 
 public class TrainUtils {
     private static final int FIRST = 0, MIDDLE = 1, LAST = 2, BOTH = 3;
+    private static final String SPLIT_NAME = "railways.train.split_from";
+
+    private static Component splitName(Component name) {
+        if (name.getContents() instanceof TranslatableContents translation && SPLIT_NAME.equals(translation.getKey()))
+            return name.copy();
+        // Older saves stored the English prefix as part of a literal name.
+        String legacyPrefix = "Split off from: ";
+        String literal = name.getString();
+        Component source = literal.startsWith(legacyPrefix)
+            ? Component.literal(literal.substring(legacyPrefix.length())) : name.copy();
+        return Component.translatable(SPLIT_NAME, source);
+    }
 
     /**
      * Splits the train into two trains, with the last carriage of the original train being the first carriage of the new train.
@@ -71,13 +84,14 @@ public class TrainUtils {
      */
     public static Train splitTrain(Train train, int numberOffEnd) {
         if (((IHandcarTrain) train).railways$isHandcar()) return train;
-        if (numberOffEnd == 0)
+        if (numberOffEnd <= 0)
             return train;
         if (train.carriages.size() <= numberOffEnd)
             return train;
         if (!allCarriagesLoaded(train))
             return train;
 
+        var registries = train.carriages.getFirst().anyAvailableEntity().registryAccess();
         Integer frontSpacingBackup  = null;
         Carriage[] lastCarriages = new Carriage[numberOffEnd];
         Integer[] lastCarriageSpacings = new Integer[numberOffEnd - 1];
@@ -100,7 +114,7 @@ public class TrainUtils {
 
         Train newTrain;
         try {
-            newTrain = new Train(UUID.randomUUID(), train.owner, train.graph, new ArrayList<>(List.of(lastCarriages)), new ArrayList<>(List.of(lastCarriageSpacings)), Arrays.stream(lastCarriages).anyMatch(carriage -> carriage.anyAvailableEntity().getContraption() instanceof CarriageContraption carriageContraption && carriageContraption.hasBackwardControls()));
+            newTrain = new Train(UUID.randomUUID(), train.owner, train.graph, new ArrayList<>(List.of(lastCarriages)), new ArrayList<>(List.of(lastCarriageSpacings)), Arrays.stream(lastCarriages).anyMatch(carriage -> carriage.anyAvailableEntity().getContraption() instanceof CarriageContraption carriageContraption && carriageContraption.hasBackwardControls()), train.mapColorIndex);
         } catch (NullPointerException e) {
             train.carriages.addAll(List.of(lastCarriages));
             if (frontSpacingBackup != null)
@@ -110,10 +124,7 @@ public class TrainUtils {
             return train;
         }
         train.doubleEnded = train.carriages.stream().anyMatch(carriage -> carriage.anyAvailableEntity().getContraption() instanceof CarriageContraption carriageContraption && carriageContraption.hasBackwardControls());
-        if(!train.name.getString().contains("Split off from: ")){
-            newTrain.name = Component.literal("Split off from: "+train.name.getString());
-        }
-        else newTrain.name = Component.literal(train.name.getString());
+        newTrain.name = splitName(train.name);
 
 
 
@@ -149,8 +160,8 @@ public class TrainUtils {
         train.updateSignalBlocks = true;
 
         Create.RAILWAYS.addTrain(newTrain);
-        CRPackets.PACKETS.sendTo(PlayerSelection.all(), new TrainPacket(newTrain, true));
-//        CRPackets.PACKETS.sendTo(PlayerSelection.all(), new TrainPacket(train, true));
+        CRPackets.PACKETS.sendTo(PlayerSelection.all(), new AddTrainPacket(newTrain));
+//        CRPackets.PACKETS.sendTo(PlayerSelection.all(), new AddTrainPacket(train));
 
         Arrays.stream(lastCarriages).forEach(c -> c.forEachPresentEntity(CarriageContraptionEntity::syncCarriage));
 //        lastCarriage.forEachPresentEntity(CarriageContraptionEntity::syncCarriage);
@@ -172,7 +183,7 @@ public class TrainUtils {
             int newIndex = ((IIndexedSchedule) train).railways$getIndex() - train.carriages.size();
             ((IIndexedSchedule) newTrain).railways$setIndex(newIndex);
 
-            newTrain.runtime.read(train.runtime.write());
+            newTrain.runtime.read(registries, train.runtime.write(registries));
             if (train.runtime.state == ScheduleRuntime.State.IN_TRANSIT) {
                 newTrain.runtime.state = ScheduleRuntime.State.PRE_TRANSIT;
                 ((AccessorScheduleRuntime) newTrain.runtime).setCooldown(0);
@@ -251,6 +262,7 @@ public class TrainUtils {
         if (!allCarriagesLoaded(frontTrain) || !allCarriagesLoaded(backTrain)) {
             return frontTrain;
         }
+        var registries = itemDropLevel.registryAccess();
         int frontTrainSize = frontTrain.carriages.size();
         frontTrain.carriages.addAll(backTrain.carriages);
         backTrain.carriages.clear();
@@ -289,23 +301,23 @@ public class TrainUtils {
 //        frontTrain.carriages.forEach(carriage -> carriage.forEachPresentEntity(CarriageContraptionEntity::syncCarriage));
         if (frontTrain.runtime.getSchedule() == null && backTrain.runtime.getSchedule() != null) {
             ((IIndexedSchedule) frontTrain).railways$setIndex(((IIndexedSchedule) backTrain).railways$getIndex() + frontTrainSize);
-            frontTrain.runtime.read(backTrain.runtime.write());
+            frontTrain.runtime.read(registries, backTrain.runtime.write(registries));
             if (backTrain.runtime.state == ScheduleRuntime.State.IN_TRANSIT) {
                 frontTrain.runtime.state = ScheduleRuntime.State.PRE_TRANSIT;
                 ((AccessorScheduleRuntime) frontTrain.runtime).setCooldown(0);
             }
         } else if (backTrain.runtime.getSchedule() != null) {
             if (frontTrain.runtime.completed) {
-                ItemStack stack = frontTrain.runtime.returnSchedule();
+                ItemStack stack = frontTrain.runtime.returnSchedule(registries);
                 Containers.dropItemStack(itemDropLevel, itemDropPos.x, itemDropPos.y, itemDropPos.z, stack);
                 ((IIndexedSchedule) frontTrain).railways$setIndex(((IIndexedSchedule) backTrain).railways$getIndex() + frontTrainSize);
-                frontTrain.runtime.read(backTrain.runtime.write());
+                frontTrain.runtime.read(registries, backTrain.runtime.write(registries));
                 if (backTrain.runtime.state == ScheduleRuntime.State.IN_TRANSIT) {
                     frontTrain.runtime.state = ScheduleRuntime.State.PRE_TRANSIT;
                     ((AccessorScheduleRuntime) frontTrain.runtime).setCooldown(0);
                 }
             } else {
-                ItemStack stack = backTrain.runtime.returnSchedule();
+                ItemStack stack = backTrain.runtime.returnSchedule(registries);
                 Containers.dropItemStack(itemDropLevel, itemDropPos.x, itemDropPos.y, itemDropPos.z, stack);
             }
         }
@@ -337,6 +349,6 @@ public class TrainUtils {
         }
         train.invalid = true; // don't remove yet, otherwise concurrent modification exceptions happen
         /*Create.RAILWAYS.removeTrain(train.id);
-        CRPackets.PACKETS.sendTo(PlayerSelection.all(), new TrainPacket(train, false));*/
+        CRPackets.PACKETS.sendTo(PlayerSelection.all(), new RemoveTrainPacket(train));*/
     }
 }

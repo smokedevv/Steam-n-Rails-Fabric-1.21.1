@@ -111,7 +111,7 @@ public class CopycatHeadstockModel extends ForwardingBakedModel {
     }
 
     private static boolean filterCopycatParts(BakedQuad quad) {
-        return !quad.getSprite().contents().name().equals(new ResourceLocation("create", "block/copycat_base"));
+        return !quad.getSprite().contents().name().equals(ResourceLocation.fromNamespaceAndPath("create", "block/copycat_base"));
     }
 
     @Override
@@ -260,7 +260,14 @@ public class CopycatHeadstockModel extends ForwardingBakedModel {
                     RenderMaterial quadMaterial = quad.material();
                     quad.copyTo(emitter);
                     emitter.material(quadMaterial);
-                    BakedModelHelper.cropAndMove(emitter, spriteFinder.find(emitter, 0), bb, offset);
+                    int[] vertices = new int[32];
+                    emitter.toVanilla(vertices, 0);
+                    int[] cropped = BakedModelHelper.cropAndMove(vertices, spriteFinder.find(emitter, 0), bb, offset);
+                    for (int i = 0; i < 4; i++) {
+                        int base = i * 8;
+                        emitter.pos(i, Float.intBitsToFloat(cropped[base]), Float.intBitsToFloat(cropped[base+1]), Float.intBitsToFloat(cropped[base+2]));
+                        emitter.uv(i, Float.intBitsToFloat(cropped[base+4]), Float.intBitsToFloat(cropped[base+5]));
+                    }
                     emitter.emit();
                 }
             }
@@ -281,16 +288,14 @@ public class CopycatHeadstockModel extends ForwardingBakedModel {
         BlockState material = AllBlocks.COPYCAT_BASE.getDefaultState();
         UnaryOperator<TextureAtlasSprite> colorSwapper = null;
 
-        if (stack.hasTag()) {
-            CompoundTag tag = stack.getTag();
-            if (tag.contains("BlockEntityTag", Tag.TAG_COMPOUND)) {
-                CompoundTag blockEntityTag = tag.getCompound("BlockEntityTag");
-                if (blockEntityTag.contains("Material", Tag.TAG_COMPOUND)) {
-                    material = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), blockEntityTag.getCompound("Material"));
-                }
-                if (blockEntityTag.contains("Color", Tag.TAG_INT)) {
-                    colorSwapper = getSwapper(DyeColor.byId(blockEntityTag.getInt("Color")));
-                }
+        var data = stack.get(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA);
+        if (data != null) {
+            CompoundTag blockEntityTag = data.copyTag();
+            if (blockEntityTag.contains("Material", Tag.TAG_COMPOUND)) {
+                material = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), blockEntityTag.getCompound("Material"));
+            }
+            if (blockEntityTag.contains("Color", Tag.TAG_INT)) {
+                colorSwapper = getSwapper(DyeColor.byId(blockEntityTag.getInt("Color")));
             }
         }
         if (colorSwapper != null) {

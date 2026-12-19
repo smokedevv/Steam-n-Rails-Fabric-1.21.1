@@ -43,14 +43,18 @@ public class MinRespectingScrollValueBehaviour extends ScrollValueBehaviour {
 
     @Override
     public ValueSettingsBoard createBoard(Player player, BlockHitResult hitResult) {
-        return new ValueSettingsBoard(this.label, this.max - this.min, 1,
+        return new ValueSettingsBoard(this.label, this.max - this.min, this.max - this.min > 20 ? 5 : 1,
             ImmutableList.of(Component.literal("Value")),
             new ValueSettingsFormatter(vs -> new ValueSettings(vs.row(), vs.value() + this.min).format()));
     }
 
     @Override
     public void setValueSettings(Player player, ValueSettings vs, boolean ctrlDown) {
-        super.setValueSettings(player, new ValueSettings(vs.row(), vs.value() + this.min), ctrlDown);
+        // Compare in board coordinates before converting to the stored spacing.
+        if (vs.equals(getValueSettings()))
+            return;
+        setValue(vs.value() + this.min);
+        playFeedbackSound(this);
     }
 
     @Override

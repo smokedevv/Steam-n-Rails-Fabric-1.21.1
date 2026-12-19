@@ -19,7 +19,9 @@
 package com.railwayteam.railways.content.handcar;
 
 import com.railwayteam.railways.content.coupling.TrainUtils;
+import com.railwayteam.railways.mixin_interfaces.IHandcarTrain;
 import com.railwayteam.railways.registry.CRBlocks;
+import com.railwayteam.railways.util.TrainPermissions;
 import com.railwayteam.railways.util.AdventureUtils;
 import com.simibubi.create.AllItems;
 import com.simibubi.create.AllSoundEvents;
@@ -29,7 +31,6 @@ import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 public class HandcarControlsInteractionBehaviour extends ControlsInteractionBehaviour {
@@ -37,15 +38,22 @@ public class HandcarControlsInteractionBehaviour extends ControlsInteractionBeha
     public boolean handlePlayerInteraction(Player player, InteractionHand activeHand, BlockPos localPos, AbstractContraptionEntity contraptionEntity) {
         if (!AdventureUtils.isAdventure(player) && AllItems.WRENCH.isIn(player.getItemInHand(activeHand))) {
             if (contraptionEntity instanceof CarriageContraptionEntity cce) {
-                if (player.level.isClientSide) return true;
+                if (player.level().isClientSide) return true;
 
-                ItemStack stack = CRBlocks.HANDCAR.asStack();
+                var carriage = cce.getCarriage();
+                if (!cce.isAlive() || carriage == null || carriage.train == null) return false;
+                var train = carriage.train;
+                if (train.invalid || train.carriages.size() != 1 || train.carriages.get(0) != carriage
+                    || !((IHandcarTrain) train).railways$isHandcar() || !TrainPermissions.canModify(player, train))
+                    return false;
+
+                var soundPos = BlockPos.containing(cce.toGlobalVector(Vec3.atCenterOf(localPos), 0.5f));
+                TrainUtils.discardTrain(train);
                 if (!player.isCreative()) {
-                    player.getInventory().placeItemBackInInventory(stack);
+                    player.getInventory().placeItemBackInInventory(CRBlocks.HANDCAR.asStack());
                 }
-                AllSoundEvents.WRENCH_REMOVE.playOnServer(player.level, BlockPos.containing(cce.toGlobalVector(Vec3.atCenterOf(localPos), 0.5f)), 1, player.getRandom().nextFloat() * .5f + .5f);
+                AllSoundEvents.WRENCH_REMOVE.playOnServer(player.level(), soundPos, 1, player.getRandom().nextFloat() * .5f + .5f);
 
-                TrainUtils.discardTrain(cce.getCarriage().train);
                 return true;
             }
         }

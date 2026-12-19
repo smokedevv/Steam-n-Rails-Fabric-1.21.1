@@ -1,32 +1,35 @@
-name: Build
+name: Build Fabric 1.21.1
 
 on: [workflow_dispatch, push, pull_request]
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-
-      - name: Loom Cache
-        uses: actions/cache@v4
+      - uses: actions/checkout@v4
         with:
-          path: "**/.gradle/loom-cache"
-          key: "${{ runner.os }}-gradle-${{ hashFiles('**/libs.versions.*', '**/*.gradle*', '**/gradle-wrapper.properties') }}"
-          restore-keys: "${{ runner.os }}-gradle-"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+          persist-credentials: false
+      - uses: actions/checkout@v4
         with:
-          gradle-home-cache-cleanup: true
-          cache-disabled: false
-          cache-read-only: false
-
-      - name: Build & Publish to Maven
-        env:
-          MAVEN_TOKEN: ${{ secrets.MAVEN_TOKEN }}
-        run: ./gradlew build publish
+          repository: ledokua/Create-1.21.1-fabric-unofficial
+          ref: a5f02edab422696114aa23132b3a8cd1bbaf717c
+          path: port/build/create-src
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare Create in Maven Local
+        working-directory: port/build/create-src
+        run: bash gradlew publishToMavenLocal
+      - name: Build and verify Railway
+        run: bash gradlew -p port :fabric:build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Steam-Rails-Fabric-1.21.1
+          path: fabric/build/libs/*.jar
+          if-no-files-found: error

@@ -42,7 +42,7 @@ public abstract class MixinSpriteContents implements IPotentiallyInvisibleSprite
     @Shadow @Final @Nullable private SpriteContents.AnimatedTexture animatedTexture;
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void railways$onInit(ResourceLocation name, FrameSize frameSize, NativeImage originalImage, AnimationMetadataSection metadata, CallbackInfo ci) {
+    private void railways$onInit(ResourceLocation name, FrameSize frameSize, NativeImage originalImage, net.minecraft.server.packs.resources.ResourceMetadata metadata, CallbackInfo ci) {
         if (PhantomSpriteManager.register((SpriteContents) (Object) this))
             railways$shouldDoInvisibility = true;
     }

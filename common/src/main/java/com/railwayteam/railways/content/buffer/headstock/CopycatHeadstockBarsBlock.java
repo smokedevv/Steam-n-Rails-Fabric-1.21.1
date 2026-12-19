@@ -25,6 +25,11 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
 public class CopycatHeadstockBarsBlock extends HorizontalDirectionalBlock {
+    @Override
+    protected com.mojang.serialization.MapCodec<CopycatHeadstockBarsBlock> codec() {
+        return simpleCodec(CopycatHeadstockBarsBlock::new);
+    }
+
     public static final BooleanProperty UPSIDE_DOWN = CopycatHeadstockBlock.UPSIDE_DOWN;
 
     public CopycatHeadstockBarsBlock(Properties properties) {

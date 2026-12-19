@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "railways_probe",
+  "version": "1.0.0",
+  "environment": "*",
+  "entrypoints": {
+    "server": [
+      "com.railwayteam.railways.test.RailwaysProbe"
+    ],
+    "client": [
+      "com.railwayteam.railways.test.VentParticleProbe"
+    ]
+  }
+}

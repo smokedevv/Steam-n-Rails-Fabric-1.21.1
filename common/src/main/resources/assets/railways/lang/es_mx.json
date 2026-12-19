@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "Separado de %s",
   "block.create.railway_casing.tooltip": "CAJA DE TREN",
   "block.create.railway_casing.tooltip.summary": "Presiona la tecla _Abrir Menú de Bogie_ (por defecto _ALT_) para seleccionar el _estilo de bogie_ a colocar.",
   "block.create.track_station.tooltip": "ESTACIÓN DE TREN",

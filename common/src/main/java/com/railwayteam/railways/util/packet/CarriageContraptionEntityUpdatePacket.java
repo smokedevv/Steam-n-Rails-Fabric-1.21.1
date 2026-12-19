@@ -26,7 +26,7 @@ import com.simibubi.create.content.trains.entity.Train;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 
@@ -43,14 +43,14 @@ public class CarriageContraptionEntityUpdatePacket implements S2CPacket {
     trainId = train.id;
   }
 
-  public CarriageContraptionEntityUpdatePacket(FriendlyByteBuf buf) {
+  public CarriageContraptionEntityUpdatePacket(RegistryFriendlyByteBuf buf) {
     id = buf.readInt();
     carriageIndex = buf.readInt();
     trainId = buf.readUUID();
   }
 
   @Override
-  public void write(FriendlyByteBuf buffer) {
+  public void write(RegistryFriendlyByteBuf buffer) {
     buffer.writeInt(this.id);
     buffer.writeInt(this.carriageIndex);
     buffer.writeUUID(this.trainId);

@@ -35,7 +35,7 @@ public class MixinAbstractMinecart {
 			at = @At("HEAD"),
 			cancellable = true
 	)
-	private static void railways$createCustomMinecarts(Level level, double x, double y, double z, Type type, CallbackInfoReturnable<AbstractMinecart> cir) {
+	private static void railways$createCustomMinecarts(net.minecraft.server.level.ServerLevel level, double x, double y, double z, Type type, net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player, CallbackInfoReturnable<AbstractMinecart> cir) {
 		if (type == MinecartJukebox.TYPE)
 			cir.setReturnValue(new MinecartJukebox(level, x, y, z));
 		if (type == MinecartWorkbench.TYPE)

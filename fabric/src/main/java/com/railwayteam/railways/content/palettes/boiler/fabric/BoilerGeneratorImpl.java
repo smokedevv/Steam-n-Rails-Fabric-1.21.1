@@ -8,7 +8,7 @@ import com.railwayteam.railways.registry.CRPalettes.Wrapping;
 import com.railwayteam.railways.util.TextUtils;
 import com.tterrag.registrate.providers.DataGenContext;
 import com.tterrag.registrate.providers.RegistrateBlockstateProvider;
-import io.github.fabricators_of_create.porting_lib.models.generators.ModelFile;
+import com.simibubi.create.foundation.data.modelgen.ModelFile;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;

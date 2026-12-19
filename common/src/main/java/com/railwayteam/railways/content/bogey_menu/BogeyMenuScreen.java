@@ -269,10 +269,10 @@ public class BogeyMenuScreen extends AbstractSimiScreen {
 
             // Push current pose and Setup model view
             ms.pushPose();
-            PoseStack modelViewStack = RenderSystem.getModelViewStack();
-            modelViewStack.pushPose();
+            var modelViewStack = RenderSystem.getModelViewStack();
+            modelViewStack.pushMatrix();
             modelViewStack.translate(18 * scalePercentage, 6 * scalePercentage, 0);
-            modelViewStack.translate(x + 189.5, y + 86, 1500);
+            modelViewStack.translate(x + 189.5f, y + 86, 1500);
             modelViewStack.scale(1, 1, -1);
             RenderSystem.applyModelViewMatrix();
 
@@ -304,7 +304,7 @@ public class BogeyMenuScreen extends AbstractSimiScreen {
             
             // End batch, pop modelViewStack & apply and pop the pose
             bufferSource.endBatch();
-            modelViewStack.popPose();
+            modelViewStack.popMatrix();
             RenderSystem.applyModelViewMatrix();
             ms.popPose();
 
@@ -413,8 +413,8 @@ public class BogeyMenuScreen extends AbstractSimiScreen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        super.mouseScrolled(mouseX, mouseY, delta);
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double delta) {
+        super.mouseScrolled(mouseX, mouseY, horizontal, delta);
         if (!canScroll()) return false;
         if (insideCategorySelector(mouseX, mouseY)) return false;
         if (selectedCategory.getBogeyEntryList().size() < 6) return false;

@@ -18,6 +18,7 @@
 
 package com.railwayteam.railways.content.cycle_menu;
 
+import com.railwayteam.railways.util.ItemUtils;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -115,7 +116,7 @@ public class RadialTagCycleMenu extends AbstractSimiScreen {
             if (slot < cycle.size()) {
                 ItemStack stack = new ItemStack(cycle.get(slot));
                 if (stackTag != null) {
-                    stack.setTag(stackTag.copy());
+                    ItemUtils.setCustomData(stack, stackTag.copy());
                 }
 
                 if (minecraft != null) {
@@ -186,7 +187,7 @@ public class RadialTagCycleMenu extends AbstractSimiScreen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics guiGraphics) {
+    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         PoseStack ms = guiGraphics.pose();
 
         int a = ((int) (0x50 * Math.min(1, (ticksOpen + AnimationTickHolder.getPartialTicks()) / 20f))) << 24;
@@ -219,7 +220,7 @@ public class RadialTagCycleMenu extends AbstractSimiScreen {
 
     @SuppressWarnings("IntegerDivisionInFloatingPointContext")
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double delta) {
         Window window = Minecraft.getInstance().getWindow();
         double hoveredX = mouseX - window.getGuiScaledWidth() / 2;
         double hoveredY = mouseY - window.getGuiScaledHeight() / 2;
@@ -238,7 +239,7 @@ public class RadialTagCycleMenu extends AbstractSimiScreen {
             return true;
         }
 
-        return super.mouseScrolled(mouseX, mouseY, delta);
+        return super.mouseScrolled(mouseX, mouseY, horizontal, delta);
     }
 
     @Override

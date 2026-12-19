@@ -29,6 +29,7 @@ import net.createmod.catnip.math.VecHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.createmod.catnip.nbt.NBTHelper;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 
@@ -48,7 +49,7 @@ public class SecondaryTrackTargetingBehaviour<T extends TrackEdgePoint> extends 
     }
 
     @Override
-    public void write(CompoundTag nbt, boolean clientPacket) {
+    public void write(CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registries, boolean clientPacket) {
         AccessorTrackTargetingBehavior accessor = (AccessorTrackTargetingBehavior) this;
         nbt.putUUID("SecondaryId", accessor.getId());
         nbt.put("SecondaryTargetTrack", NbtUtils.writeBlockPos(accessor.getTargetTrack()));
@@ -70,10 +71,10 @@ public class SecondaryTrackTargetingBehaviour<T extends TrackEdgePoint> extends 
     }
 
     @Override
-    public void read(CompoundTag nbt, boolean clientPacket) {
+    public void read(CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registries, boolean clientPacket) {
         AccessorTrackTargetingBehavior accessor = (AccessorTrackTargetingBehavior) this;
         accessor.setId(nbt.contains("SecondaryId") ? nbt.getUUID("SecondaryId") : UUID.randomUUID());
-        accessor.setTargetTrack(NbtUtils.readBlockPos(nbt.getCompound("SecondaryTargetTrack")));
+        accessor.setTargetTrack(NBTHelper.readBlockPos(nbt, "SecondaryTargetTrack"));
         accessor.setTargetDirection(nbt.getBoolean("SecondaryTargetDirection") ? Direction.AxisDirection.POSITIVE : Direction.AxisDirection.NEGATIVE);
         accessor.setOrthogonal(nbt.getBoolean("SecondaryOrtho"));
         if (nbt.contains("SecondaryPrevAxis"))
@@ -86,7 +87,7 @@ public class SecondaryTrackTargetingBehaviour<T extends TrackEdgePoint> extends 
             accessor.setEdgePoint(null);
         if (nbt.contains("SecondaryBezier")) {
             CompoundTag bezierNbt = nbt.getCompound("SecondaryBezier");
-            BlockPos key = NbtUtils.readBlockPos(bezierNbt.getCompound("Key"));
+            BlockPos key = NBTHelper.readBlockPos(bezierNbt, "Key");
             accessor.setTargetBezier(new BezierTrackPointLocation(bezierNbt.contains("FromStack") ? key : key.offset(getPos()),
                 bezierNbt.getInt("Segment")));
         }

@@ -38,7 +38,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
 
-import static com.railwayteam.railways.multiloader.PlatformAbstractionHelper.enumArgument;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
@@ -53,28 +52,28 @@ public class FillPaintCommand {
             .requires(cs -> cs.hasPermission(2))
             .then(argument("from", BlockPosArgument.blockPos())
                 .then(argument("to", BlockPosArgument.blockPos())
-                    .then(argument("color", enumArgument(PalettesColor.class))
+                    .then(PaintColorArgument.argument("color")
                         .executes(ctx -> fillColor(
                             ctx.getSource(),
                             BoundingBox.fromCorners(
                                 BlockPosArgument.getLoadedBlockPos(ctx, "from"),
                                 BlockPosArgument.getLoadedBlockPos(ctx, "to")
                             ),
-                            ctx.getArgument("color", PalettesColor.class),
+                            PaintColorArgument.get(ctx, "color"),
                             null,
                             null
                         ))
                         .then(literal("replace")
-                            .then(argument("color_filter", enumArgument(PalettesColor.class))
+                            .then(PaintColorArgument.argument("color_filter")
                                 .executes(ctx -> fillColor(
                                     ctx.getSource(),
                                     BoundingBox.fromCorners(
                                         BlockPosArgument.getLoadedBlockPos(ctx, "from"),
                                         BlockPosArgument.getLoadedBlockPos(ctx, "to")
                                     ),
-                                    ctx.getArgument("color", PalettesColor.class),
+                                    PaintColorArgument.get(ctx, "color"),
                                     null,
-                                    ctx.getArgument("color_filter", PalettesColor.class)
+                                    PaintColorArgument.get(ctx, "color_filter")
                                 ))
                                 .then(literal("where")
                                     .then(argument("block_filter", BlockPredicateArgument.blockPredicate(context))
@@ -84,9 +83,9 @@ public class FillPaintCommand {
                                                 BlockPosArgument.getLoadedBlockPos(ctx, "from"),
                                                 BlockPosArgument.getLoadedBlockPos(ctx, "to")
                                             ),
-                                            ctx.getArgument("color", PalettesColor.class),
+                                            PaintColorArgument.get(ctx, "color"),
                                             BlockPredicateArgument.getBlockPredicate(ctx, "block_filter"),
-                                            ctx.getArgument("color_filter", PalettesColor.class)
+                                            PaintColorArgument.get(ctx, "color_filter")
                                         ))
                                     )
                                 )
@@ -100,7 +99,7 @@ public class FillPaintCommand {
                                         BlockPosArgument.getLoadedBlockPos(ctx, "from"),
                                         BlockPosArgument.getLoadedBlockPos(ctx, "to")
                                     ),
-                                    ctx.getArgument("color", PalettesColor.class),
+                                    PaintColorArgument.get(ctx, "color"),
                                     BlockPredicateArgument.getBlockPredicate(ctx, "block_filter"),
                                     null
                                 ))

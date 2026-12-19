@@ -22,83 +22,89 @@ import com.railwayteam.railways.multiloader.C2SPacket;
 import com.railwayteam.railways.multiloader.PacketSet;
 import com.railwayteam.railways.multiloader.PlayerSelection;
 import com.railwayteam.railways.multiloader.S2CPacket;
-import com.simibubi.create.AllPackets;
-import com.simibubi.create.foundation.networking.SimplePacketBase;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.codec.StreamCodec;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.server.MinecraftServer;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.jetbrains.annotations.ApiStatus.Internal;
 
 import java.util.List;
 import java.util.function.Function;
 
 public class PacketSetImpl extends PacketSet {
+	private record Payload<T>(Type<Payload<T>> type, T packet) implements CustomPacketPayload {}
+
+	private final CustomPacketPayload.Type<Payload<C2SPacket>> serverbound;
+	private final CustomPacketPayload.Type<Payload<S2CPacket>> clientbound;
+
 	protected PacketSetImpl(String id, int version,
-							List<Function<FriendlyByteBuf, S2CPacket>> s2cPackets,
+							List<Function<RegistryFriendlyByteBuf, S2CPacket>> s2cPackets,
 							Object2IntMap<Class<? extends S2CPacket>> s2cTypes,
-							List<Function<FriendlyByteBuf, C2SPacket>> c2sPackets,
+							List<Function<RegistryFriendlyByteBuf, C2SPacket>> c2sPackets,
 							Object2IntMap<Class<? extends C2SPacket>> c2sTypes) {
 		super(id, version, s2cPackets, s2cTypes, c2sPackets, c2sTypes);
+		serverbound = new CustomPacketPayload.Type<>(c2sPacket);
+		clientbound = new CustomPacketPayload.Type<>(s2cPacket);
+	}
+
+	@Override
+	public void registerC2SListener() {
+		// Fabric requires both codecs during common initialization, before client receivers.
+		PayloadTypeRegistry.playC2S().register(serverbound, StreamCodec.of(
+			(buf, payload) -> encodeC2S(buf, payload.packet()),
+			buf -> new Payload<>(serverbound, decodeC2S(buf))));
+		PayloadTypeRegistry.playS2C().register(clientbound, StreamCodec.of(
+			(buf, payload) -> encodeS2C(buf, payload.packet()),
+			buf -> new Payload<>(clientbound, decodeS2C(buf))));
+		ServerPlayNetworking.registerGlobalReceiver(serverbound,
+			(payload, context) -> payload.packet().handle(context.player()));
 	}
 
 	@Override
 	@Environment(EnvType.CLIENT)
 	public void registerS2CListener() {
-		ClientPlayNetworking.registerGlobalReceiver(s2cPacket, this::handleClientPacket);
-	}
-
-	@Environment(EnvType.CLIENT)
-	private void handleClientPacket(Minecraft mc, ClientPacketListener listener,
-									FriendlyByteBuf buf, PacketSender sender) {
-		handleS2CPacket(mc, buf);
-	}
-
-	@Override
-	public void registerC2SListener() {
-		ServerPlayNetworking.registerGlobalReceiver(c2sPacket, this::handleServerPacket);
-	}
-
-	private void handleServerPacket(MinecraftServer server, ServerPlayer player,
-									ServerGamePacketListenerImpl listener, FriendlyByteBuf buf,
-									PacketSender sender) {
-		handleC2SPacket(player, buf);
+		ClientPlayNetworking.registerGlobalReceiver(clientbound,
+			(payload, context) -> payload.packet().handle(context.client()));
 	}
 
 	@Override
 	@Environment(EnvType.CLIENT)
-	protected void doSendC2S(FriendlyByteBuf buf) {
-		ClientPlayNetworking.send(c2sPacket, buf);
+	public void send(C2SPacket packet) {
+		send(new Payload<>(serverbound, packet));
 	}
 
 	@Override
-	public void send(SimplePacketBase packet) {
-		AllPackets.getChannel().sendToServer(packet);
+	@Environment(EnvType.CLIENT)
+	public void send(CustomPacketPayload packet) {
+		ClientPlayNetworking.send(packet);
 	}
 
 	@Override
-	public void sendTo(ServerPlayer player, SimplePacketBase packet) {
-		AllPackets.getChannel().sendToClient(packet, player);
+	public void sendTo(PlayerSelection selection, S2CPacket packet) {
+		selection.accept(new Payload<>(clientbound, packet));
 	}
 
 	@Override
-	public void sendTo(PlayerSelection selection, SimplePacketBase packet) {
-		AllPackets.getChannel().sendToClients(packet, ((PlayerSelectionImpl) selection).players);
+	public void sendTo(ServerPlayer player, CustomPacketPayload packet) {
+		ServerPlayNetworking.send(player, packet);
+	}
+
+	@Override
+	public void sendTo(PlayerSelection selection, CustomPacketPayload packet) {
+		selection.accept(packet);
 	}
 
 	@Internal
 	public static PacketSet create(String id, int version,
-								   List<Function<FriendlyByteBuf, S2CPacket>> s2cPackets,
+								   List<Function<RegistryFriendlyByteBuf, S2CPacket>> s2cPackets,
 								   Object2IntMap<Class<? extends S2CPacket>> s2cTypes,
-								   List<Function<FriendlyByteBuf, C2SPacket>> c2sPackets,
+								   List<Function<RegistryFriendlyByteBuf, C2SPacket>> c2sPackets,
 								   Object2IntMap<Class<? extends C2SPacket>> c2sTypes) {
 		return new PacketSetImpl(id, version, s2cPackets, s2cTypes, c2sPackets, c2sTypes);
 	}

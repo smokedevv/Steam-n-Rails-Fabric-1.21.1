@@ -29,6 +29,11 @@ import javax.annotation.ParametersAreNonnullByDefault;
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
 public class WideTrackBufferBlock extends TrackBufferBlock<TrackBufferBlockEntity> {
+    @Override
+    protected com.mojang.serialization.MapCodec<WideTrackBufferBlock> codec() {
+        return simpleCodec(WideTrackBufferBlock::new);
+    }
+
     public WideTrackBufferBlock(Properties pProperties) {
         super(pProperties);
     }

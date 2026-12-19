@@ -22,68 +22,43 @@ import com.railwayteam.railways.Railways;
 import com.railwayteam.railways.base.data.compat.emi.EmiRecipeDefaultsGen;
 import com.railwayteam.railways.base.data.recipe.EnumRecipeList.PalettesRecipeList;
 import com.railwayteam.railways.registry.CRPalettes.Styles;
-import com.simibubi.create.api.data.recipe.MechanicalCraftingRecipeBuilder;
-import dev.architectury.injectables.annotations.ExpectPlatform;
-import net.createmod.catnip.platform.CatnipServices;
+import com.simibubi.create.content.kinetics.crafter.MechanicalCraftingRecipe;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.ShapedRecipePattern;
+import java.util.Map;
+import java.util.List;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
-import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Supplier;
-import java.util.function.UnaryOperator;
 
 @SuppressWarnings("unused")
-public abstract class RailwaysMechanicalCraftingRecipeGen extends RailwaysRecipeProvider {
+public class RailwaysMechanicalCraftingRecipeGen extends RailwaysRecipeProvider {
     PalettesRecipeList BOILERS = new PalettesRecipeList(color -> create(() -> Styles.BOILER.get(color).get())
         .returns(4)
         .setEmiDefault(color.isNetherite())
-        .recipe(b -> b.key('#', Styles.SLASHED.get(color).get())
-            .key('u', Items.BUCKET)
-            .key('/', Items.BLAZE_ROD)
-            .patternLine("  #  ")
-            .patternLine(" #u# ")
-            .patternLine("#///#")
-            .patternLine(" #/# ")
-            .patternLine("  #  ")));
+        .recipe(Styles.SLASHED.get(color).get()));
 
     PalettesRecipeList BRASS_WRAPPED_BOILERS = new PalettesRecipeList(color -> create(() -> Styles.BRASS_WRAPPED_BOILER.get(color).get())
         .returns(4)
         .setEmiDefault(color.isNetherite())
-        .recipe(b -> b.key('#', Styles.BRASS_WRAPPED_SLASHED.get(color).get())
-            .key('u', Items.BUCKET)
-            .key('/', Items.BLAZE_ROD)
-            .patternLine("  #  ")
-            .patternLine(" #u# ")
-            .patternLine("#///#")
-            .patternLine(" #/# ")
-            .patternLine("  #  ")));
+        .recipe(Styles.BRASS_WRAPPED_SLASHED.get(color).get()));
 
     PalettesRecipeList COPPER_WRAPPED_BOILERS = new PalettesRecipeList(color -> create(() -> Styles.COPPER_WRAPPED_BOILER.get(color).get())
         .returns(4)
         .setEmiDefault(color.isNetherite())
-        .recipe(b -> b.key('#', Styles.COPPER_WRAPPED_SLASHED.get(color).get())
-            .key('u', Items.BUCKET)
-            .key('/', Items.BLAZE_ROD)
-            .patternLine("  #  ")
-            .patternLine(" #u# ")
-            .patternLine("#///#")
-            .patternLine(" #/# ")
-            .patternLine("  #  ")));
+        .recipe(Styles.COPPER_WRAPPED_SLASHED.get(color).get()));
 
     PalettesRecipeList IRON_WRAPPED_BOILERS = new PalettesRecipeList(color -> create(() -> Styles.IRON_WRAPPED_BOILER.get(color).get())
         .returns(4)
         .setEmiDefault(color.isNetherite())
-        .recipe(b -> b.key('#', Styles.IRON_WRAPPED_SLASHED.get(color).get())
-            .key('u', Items.BUCKET)
-            .key('/', Items.BLAZE_ROD)
-            .patternLine("  #  ")
-            .patternLine(" #u# ")
-            .patternLine("#///#")
-            .patternLine(" #/# ")
-            .patternLine("  #  ")));
+        .recipe(Styles.IRON_WRAPPED_SLASHED.get(color).get()));
 
     protected RailwaysMechanicalCraftingRecipeGen(PackOutput pPackoutput) {
         super(pPackoutput);
@@ -128,29 +103,32 @@ public abstract class RailwaysMechanicalCraftingRecipeGen extends RailwaysRecipe
             String path = loc.getPath();
             while (path.contains("//"))
                 path = path.replaceAll("//", "/");
-            return new ResourceLocation(loc.getNamespace(), path);
+            return ResourceLocation.fromNamespaceAndPath(loc.getNamespace(), path);
         }
 
 
 
-        GeneratedRecipe recipe(UnaryOperator<MechanicalCraftingRecipeBuilder> builder) {
+        GeneratedRecipe recipe(ItemLike casing) {
             return register(consumer -> {
-                MechanicalCraftingRecipeBuilder b =
-                    builder.apply(MechanicalCraftingRecipeBuilder.shapedRecipe(result.get(), amount));
-                ResourceLocation location = clean(Railways.asResource("mechanical_crafting/" + CatnipServices.REGISTRIES.getKeyOrThrow(result.get()
+                ShapedRecipePattern pattern = ShapedRecipePattern.of(Map.of(
+                    '#', Ingredient.of(casing),
+                    'u', Ingredient.of(Items.BUCKET),
+                    '/', Ingredient.of(Items.BLAZE_ROD)
+                ), List.of("  #  ", " #u# ", "#///#", " #/# ", "  #  "));
+                ResourceLocation location = clean(Railways.asResource("mechanical_crafting/" + BuiltInRegistries.ITEM.getKey(result.get()
                         .asItem())
                     .getPath() + suffix));
                 if (addToEmiDefaults) {
                     EmiRecipeDefaultsGen.DEFAULT_RECIPES.add(location);
                 }
-                b.build(consumer, location);
+                consumer.accept(location, new MechanicalCraftingRecipe("", CraftingBookCategory.MISC,
+                    pattern, new ItemStack(result.get(), amount), false), null);
             });
         }
     }
 
-    @ExpectPlatform
-    public static RecipeProvider create(PackOutput gen) {
-        throw new AssertionError();
+    public static RailwaysMechanicalCraftingRecipeGen create(PackOutput gen) {
+        return new RailwaysMechanicalCraftingRecipeGen(gen);
     }
 
     @Override

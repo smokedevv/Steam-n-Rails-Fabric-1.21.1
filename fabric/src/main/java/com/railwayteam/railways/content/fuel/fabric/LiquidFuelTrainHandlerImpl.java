@@ -20,31 +20,26 @@ package com.railwayteam.railways.content.fuel.fabric;
 
 import com.railwayteam.railways.content.fuel.LiquidFuelTrainHandler;
 import com.simibubi.create.api.contraption.storage.fluid.MountedFluidStorageWrapper;
-import io.github.fabricators_of_create.porting_lib.transfer.TransferUtil;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 
 public class LiquidFuelTrainHandlerImpl {
-    public static int handleFuelDraining(MountedFluidStorageWrapper fuelFluids) {
-        try (Transaction t = TransferUtil.getTransaction()) {
-            for (StorageView<FluidVariant> view : fuelFluids.nonEmptyViews()) {
-                FluidVariant held = view.getResource();
-
-                // Extract 100 Mb worth of fluid (1/10th of a bucket)
-                if (view.extract(held, 8100, t) != 8100)
-                    continue;
-
-                int burnTime = LiquidFuelTrainHandler.handleFuelChecking(held);
-
-                if (burnTime <= 0)
-                    continue;
-
-                t.commit();
-                return burnTime;
+    public static LiquidFuelTrainHandler.Dose handleFuelDraining(MountedFluidStorageWrapper fuelFluids) {
+        var storage = new com.simibubi.create.foundation.transfer.capability.bridge.FluidHandlerStorage(fuelFluids);
+        for (var view : storage.nonEmptyViews()) {
+            var held = view.getResource();
+            int burnTime = LiquidFuelTrainHandler.handleFuelChecking(held);
+            if (burnTime <= 0) continue;
+            long dose = net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET / 10;
+            try (Transaction transaction = Transaction.openOuter()) {
+                if (view.extract(held, dose, transaction) != dose) continue;
+                transaction.commit();
+                var type = LiquidFuelTrainHandler.getType(held.getFluid());
+                return new LiquidFuelTrainHandler.Dose(burnTime, type == null ? 1 : type.getSpeedMultiplier(),
+                    type == null ? 1 : type.getAccelerationMultiplier());
             }
         }
-
-        return 0;
+        return LiquidFuelTrainHandler.Dose.EMPTY;
     }
 }

@@ -39,7 +39,6 @@ import java.util.List;
 
 public class GenericCrossingBlockEntity extends SmartBlockEntity implements IMergeableBE, IGenericCrossingTrackBE {
 
-    boolean cancelDrops = false;
     private Couple<TrackMaterial> materials = null;
 
     public GenericCrossingBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -70,8 +69,8 @@ public class GenericCrossingBlockEntity extends SmartBlockEntity implements IMer
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {}
 
     @Override
-    protected void read(CompoundTag tag, boolean clientPacket) {
-        super.read(tag, clientPacket);
+    protected void read(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries, boolean clientPacket) {
+        super.read(tag, registries, clientPacket);
 
         boolean updateMesh = false;
         TrackMaterial primary = TrackMaterial.deserialize(tag.getString("PrimaryMaterial"));
@@ -91,8 +90,8 @@ public class GenericCrossingBlockEntity extends SmartBlockEntity implements IMer
     }
 
     @Override
-    protected void write(CompoundTag tag, boolean clientPacket) {
-        super.write(tag, clientPacket);
+    protected void write(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries, boolean clientPacket) {
+        super.write(tag, registries, clientPacket);
 
         tag.putString("PrimaryMaterial", getPrimary().id.toString());
         tag.putString("SecondaryMaterial", getSecondary().id.toString());

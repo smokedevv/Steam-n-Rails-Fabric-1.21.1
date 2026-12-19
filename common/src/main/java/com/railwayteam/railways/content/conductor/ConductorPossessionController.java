@@ -133,15 +133,15 @@ public class ConductorPossessionController {
                 }
 
                 /*if (wasMouseClicked[0]) {
-                    KeyMapping.click(((AccessorKeyMapping) options.keyAttack).getKey());
+                    KeyMapping.click(((AccessorKeyMapping) options.keyAttack).railways$getKey());
                 }
 
                 if (wasMouseClicked[1]) {
-                    KeyMapping.click(((AccessorKeyMapping) options.keyUse).getKey());
+                    KeyMapping.click(((AccessorKeyMapping) options.keyUse).railways$getKey());
                 }
 
                 if (wasMouseClicked[2]) {
-                    KeyMapping.click(((AccessorKeyMapping) options.keyPickItem).getKey());
+                    KeyMapping.click(((AccessorKeyMapping) options.keyPickItem).railways$getKey());
                 }*/
 
                 /*if (KeyBindings.cameraZoomIn.isDown())
@@ -234,15 +234,15 @@ public class ConductorPossessionController {
             }
             else {
                 /*if (wasMouseClicked[0]) {
-                    KeyMapping.click(((AccessorKeyMapping) options.keyAttack).getKey());
+                    KeyMapping.click(((AccessorKeyMapping) options.keyAttack).railways$getKey());
                 }
 
                 if (wasMouseClicked[1]) {
-                    KeyMapping.click(((AccessorKeyMapping) options.keyUse).getKey());
+                    KeyMapping.click(((AccessorKeyMapping) options.keyUse).railways$getKey());
                 }
 
                 if (wasMouseClicked[2]) {
-                    KeyMapping.click(((AccessorKeyMapping) options.keyPickItem).getKey());
+                    KeyMapping.click(((AccessorKeyMapping) options.keyPickItem).railways$getKey());
                 }*/
 
                 if (wasMousePressed[0])
@@ -306,7 +306,7 @@ public class ConductorPossessionController {
         if (!(entity instanceof Player player))
             return false;
 
-        if (player.level.isClientSide)
+        if (player.level().isClientSide)
             return ClientHandler.isPlayerMountedOnCamera();
         else
             return ((ServerPlayer) player).getCamera() instanceof ConductorEntity;
@@ -317,7 +317,7 @@ public class ConductorPossessionController {
         if (!(entity instanceof Player player))
             return null;
 
-        if (player.level.isClientSide)
+        if (player.level().isClientSide)
             return ClientHandler.getPlayerMountedOnCamera();
         else
             return ((ServerPlayer) player).getCamera() instanceof ConductorEntity ce ? ce : null;

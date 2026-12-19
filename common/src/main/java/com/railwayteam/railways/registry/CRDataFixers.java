@@ -18,7 +18,7 @@
 
 package com.railwayteam.railways.registry;
 
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
+import com.railwayteam.railways.base.datafix.CRReferences;
 import com.mojang.datafixers.DataFixerBuilder;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.util.Pair;
@@ -33,13 +33,12 @@ import com.railwayteam.railways.base.datafix.schemas.V0;
 import com.railwayteam.railways.base.datafixerapi.DataFixesInternals;
 import com.railwayteam.railways.config.CRConfigs;
 import com.railwayteam.railways.content.smokestack.block.variable.VariableStackPart;
-import net.minecraft.SharedConstants;
+import net.minecraft.Util;
 import net.minecraft.util.datafix.fixes.AddNewChoices;
 import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.util.datafix.schemas.NamespacedSchema;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.Set;
 import java.util.function.BiFunction;
 
 import static com.railwayteam.railways.base.datafixerapi.DataFixesInternals.baseSchema;
@@ -61,8 +60,10 @@ public class CRDataFixers {
         DataFixerBuilder builder = new DataFixerBuilder(Railways.DATA_FIXER_VERSION);
         addFixers(builder);
 
-        ExecutorService executor = Executors.newSingleThreadExecutor(new ThreadFactoryBuilder().setNameFormat("Railways Datafixer Bootstrap").setDaemon(true).setPriority(1).build());
-        api.registerFixer(Railways.DATA_FIXER_VERSION, builder.buildOptimized(SharedConstants.DATA_FIX_TYPES_TO_OPTIMIZE, executor));
+        DataFixerBuilder.Result result = builder.build();
+        api.registerFixer(Railways.DATA_FIXER_VERSION, result.fixer());
+        result.optimize(Set.of(References.BLOCK_STATE, References.ENTITY, CRReferences.SAVED_DATA_CREATE_TRACKS),
+            Util.backgroundExecutor());
     }
 
     private static void addFixers(DataFixerBuilder builder) {

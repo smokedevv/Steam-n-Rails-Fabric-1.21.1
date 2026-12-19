@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "Irrotettu junasta %s",
   "block.create.railway_casing.tooltip": "JUNA KOTELO",
   "block.create.railway_casing.tooltip.summary": "Paina Avaa_Telivalikko_Näppäintä (Oletus_ALT_) Valitaksesi _Teli Tyylin_ Asetettavaksi.",
   "block.create.track_station.tooltip": "JUNA ASEMA",

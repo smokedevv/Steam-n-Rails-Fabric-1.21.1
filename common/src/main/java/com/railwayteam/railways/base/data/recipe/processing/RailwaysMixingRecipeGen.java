@@ -23,20 +23,17 @@ import com.railwayteam.railways.base.data.compat.emi.EmiRecipeDefaultsGen;
 import com.railwayteam.railways.base.data.recipe.EnumRecipeList.DyedOnlyPalettesRecipeList;
 import com.railwayteam.railways.base.data.recipe.EnumRecipeList.VanillaDyedOnlyPalettesRecipeList;
 import com.railwayteam.railways.content.palettes.PalettesColor;
-import com.railwayteam.railways.content.palettes.painting.PaintFluid;
 import com.railwayteam.railways.content.palettes.painting.PaintPitcherItem;
 import com.railwayteam.railways.multiloader.fluid.FluidUnits;
-import com.railwayteam.railways.registry.CRFluids;
 import com.railwayteam.railways.registry.CRPalettes;
 import com.railwayteam.railways.registry.CRPalettes.StyledList;
-import com.railwayteam.railways.util.FluidUtils;
 import com.simibubi.create.AllRecipeTypes;
+import com.simibubi.create.content.kinetics.mixer.MixingRecipe;
+import com.simibubi.create.content.processing.recipe.StandardProcessingRecipe;
 import com.simibubi.create.content.decoration.palettes.AllPaletteStoneTypes;
 import com.simibubi.create.content.processing.recipe.HeatCondition;
-import com.simibubi.create.foundation.fluid.FluidIngredient;
-import net.createmod.catnip.platform.CatnipServices;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 
@@ -47,7 +44,7 @@ public class RailwaysMixingRecipeGen extends RailwaysProcessingRecipeGen {
     StyledList<DyedOnlyPalettesRecipeList> LOCOMETAL_DYEING = new StyledList<>(style -> new DyedOnlyPalettesRecipeList(
         color -> createWithDeferredId(
             () -> {
-                ResourceLocation loc = Railways.asResource("palettes/dyeing/" + CatnipServices.REGISTRIES.getKeyOrThrow(style.get(color).asItem()).getPath());
+                ResourceLocation loc = Railways.asResource("palettes/dyeing/" + BuiltInRegistries.ITEM.getKey(style.get(color).asItem()).getPath());
                 if (style != CRPalettes.Styles.FLYWHEEL) {
                     EmiRecipeDefaultsGen.DEFAULT_RECIPES.add(Railways.asResource(getRecipeType().getId().getPath() + "/" + loc.getPath()));
                 }
@@ -66,8 +63,8 @@ public class RailwaysMixingRecipeGen extends RailwaysProcessingRecipeGen {
         b -> {
             b.require(Ingredients.dye(dyeColor));
             b.require(Ingredients.bindingAgent());
-            b.require(FluidIngredient.fromTag(FluidTags.WATER, FluidUnits.bucket()));
-            FluidUtils.addFluidOutput(b, CRFluids.PAINT.get(), FluidUnits.bucket(), PaintFluid.setColor(new CompoundTag(), color));
+            b.require(FluidTags.WATER, 1000);
+            b.output(Ingredients.paintStack(color, FluidUnits.bucket()));
             return b;
         }
     ));
@@ -130,9 +127,9 @@ public class RailwaysMixingRecipeGen extends RailwaysProcessingRecipeGen {
             b -> {
                 b.require(stoneType.getBaseBlock().get());
                 b.require(Ingredients.bindingAgent());
-                b.require(FluidIngredient.fromTag(FluidTags.WATER, FluidUnits.bucket()));
+                b.require(FluidTags.WATER, 1000);
                 b.requiresHeat(HeatCondition.HEATED);
-                FluidUtils.addFluidOutput(b, CRFluids.PAINT.get(), FluidUnits.bucket(), PaintFluid.setColor(new CompoundTag(), color));
+                b.output(Ingredients.paintStack(color, FluidUnits.bucket()));
                 return b;
             }
         );
@@ -155,7 +152,7 @@ public class RailwaysMixingRecipeGen extends RailwaysProcessingRecipeGen {
             b -> {
                 b.require(Ingredients.palettesPaint(colorA, PaintPitcherItem.FLUID_PER_LEVEL));
                 b.require(Ingredients.palettesPaint(colorB, PaintPitcherItem.FLUID_PER_LEVEL));
-                FluidUtils.addFluidOutput(b, CRFluids.PAINT.get(), PaintPitcherItem.FLUID_PER_LEVEL * 2, PaintFluid.setColor(new CompoundTag(), result));
+                b.output(Ingredients.paintStack(result, PaintPitcherItem.FLUID_PER_LEVEL * 2));
                 return b;
             }
         );
@@ -167,5 +164,10 @@ public class RailwaysMixingRecipeGen extends RailwaysProcessingRecipeGen {
 
     private GeneratedRecipe paintMix$(PalettesColor result, PalettesColor colorA, PalettesColor colorB) {
         return paintMix(result, colorA, colorB, false);
+    }
+
+    @Override
+    protected StandardProcessingRecipe.Builder<MixingRecipe> builder(ResourceLocation id) {
+        return new StandardProcessingRecipe.Builder<>(MixingRecipe::new, id);
     }
 }

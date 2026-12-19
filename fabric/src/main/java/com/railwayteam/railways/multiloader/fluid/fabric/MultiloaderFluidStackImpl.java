@@ -21,14 +21,20 @@ package com.railwayteam.railways.multiloader.fluid.fabric;
 import com.mojang.serialization.Codec;
 import com.railwayteam.railways.annotation.multiloader.ImplClass;
 import com.railwayteam.railways.multiloader.fluid.MultiloaderFluidStack;
-import com.simibubi.create.foundation.fluid.FluidIngredient;
-import io.github.fabricators_of_create.porting_lib.fluids.FluidStack;
+import com.simibubi.create.foundation.transfer.fluid.crafting.FluidIngredient;
+import com.simibubi.create.foundation.transfer.fluid.FluidStack;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
+import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
@@ -54,34 +60,37 @@ public class MultiloaderFluidStackImpl extends MultiloaderFluidStack {
     }
 
     public MultiloaderFluidStackImpl(FluidVariant type, long amount) {
-        this(new FluidStack(type, amount));
+        this(new FluidStack(type.getFluid().builtInRegistryHolder(),
+                Math.toIntExact(amount / (FluidConstants.BUCKET / FluidStack.BUCKET_VOLUME)), type.getComponents()));
     }
 
     public MultiloaderFluidStackImpl(FluidVariant type, long amount, @Nullable CompoundTag tag) {
-        this(new FluidStack(type, amount, tag));
+        this(type, amount);
+        if (tag != null) setTag(tag);
     }
 
     public MultiloaderFluidStackImpl(StorageView<FluidVariant> view) {
-        this(new FluidStack(view));
+        this(view.getResource(), view.getAmount());
     }
 
     public MultiloaderFluidStackImpl(ResourceAmount<FluidVariant> resource) {
-        this(new FluidStack(resource));
+        this(resource.resource(), resource.amount());
     }
 
     /**
      * Avoid this constructor when possible, may result in NBT loss
      */
     public MultiloaderFluidStackImpl(Fluid fluid, long amount) {
-        this(new FluidStack(fluid, amount));
+        this(new FluidStack(fluid, Math.toIntExact(amount)));
     }
 
     public MultiloaderFluidStackImpl(Fluid fluid, long amount, @Nullable CompoundTag nbt) {
-        this(new FluidStack(fluid, amount, nbt));
+        this(fluid, amount);
+        if (nbt != null) setTag(nbt);
     }
 
     public MultiloaderFluidStackImpl(FluidStack copy, long amount) {
-        this(new FluidStack(copy, amount));
+        this(copy.copyWithAmount(Math.toIntExact(amount)));
     }
 
     public MultiloaderFluidStackImpl(MultiloaderFluidStack copy, long amount) {
@@ -90,12 +99,12 @@ public class MultiloaderFluidStackImpl extends MultiloaderFluidStack {
 
     @Override
     public MultiloaderFluidStack setAmount(long amount) {
-        wrapped.setAmount(amount);
+        wrapped.setAmount(Math.toIntExact(amount));
         return this;
     }
 
     public FluidVariant getType() {
-        return wrapped.getType();
+        return FluidVariant.of(wrapped.getFluid(), wrapped.getComponentsPatch());
     }
 
     @Override
@@ -115,52 +124,55 @@ public class MultiloaderFluidStackImpl extends MultiloaderFluidStack {
 
     @Override
     public boolean isFluidEqual(MultiloaderFluidStack other) {
-        return wrapped.isFluidEqual(((MultiloaderFluidStackImpl) other).wrapped);
+        return FluidStack.isSameFluidSameComponents(wrapped, ((MultiloaderFluidStackImpl) other).wrapped);
     }
 
     public boolean isFluidEqual(FluidVariant other) {
-        return wrapped.isFluidEqual(other);
+        return getType().equals(other);
     }
 
     public static boolean isFluidEqual(FluidVariant mine, FluidVariant other) {
-        return FluidStack.isFluidEqual(mine, other);
+        return mine.equals(other);
     }
 
     public boolean canFill(FluidVariant var) {
-        return wrapped.canFill(var);
+        return isEmpty() || isFluidEqual(var);
     }
 
     @Override
-    public CompoundTag writeToNBT(CompoundTag nbt) {
-        return wrapped.writeToNBT(nbt);
+    public CompoundTag writeToNBT(HolderLookup.Provider registries, CompoundTag nbt) {
+        return nbt.merge((CompoundTag) wrapped.saveOptional(registries));
     }
 
-    public static MultiloaderFluidStack loadFluidStackFromNBT(CompoundTag tag) {
-        return new MultiloaderFluidStackImpl(FluidStack.loadFluidStackFromNBT(tag));
+    public static MultiloaderFluidStack loadFluidStackFromNBT(HolderLookup.Provider registries, CompoundTag tag) {
+        return new MultiloaderFluidStackImpl(FluidStack.parseOptional(registries, tag));
     }
 
     @Override
     public void setTag(CompoundTag tag) {
-        wrapped.setTag(tag);
+        if (tag == null || tag.isEmpty()) wrapped.remove(DataComponents.CUSTOM_DATA);
+        else wrapped.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
 
     @Override
     public @Nullable CompoundTag getTag() {
-        return wrapped.getTag();
+        CustomData data = wrapped.get(DataComponents.CUSTOM_DATA);
+        return data == null ? null : data.copyTag();
     }
 
     @Override
     public Component getDisplayName() {
-        return wrapped.getDisplayName();
+        return wrapped.getHoverName();
     }
 
-    public static MultiloaderFluidStack readFromPacket(FriendlyByteBuf buffer) {
-        return new MultiloaderFluidStackImpl(FluidStack.readFromPacket(buffer));
+    public static MultiloaderFluidStack readFromPacket(RegistryFriendlyByteBuf buffer) {
+        return new MultiloaderFluidStackImpl(FluidStack.OPTIONAL_STREAM_CODEC.decode(buffer));
     }
 
     @Override
-    public FriendlyByteBuf writeToPacket(FriendlyByteBuf buffer) {
-        return wrapped.writeToPacket(buffer);
+    public RegistryFriendlyByteBuf writeToPacket(RegistryFriendlyByteBuf buffer) {
+        FluidStack.OPTIONAL_STREAM_CODEC.encode(buffer, wrapped);
+        return buffer;
     }
 
     @Override
@@ -170,27 +182,31 @@ public class MultiloaderFluidStackImpl extends MultiloaderFluidStack {
 
     @Override
     public boolean containsFluid(@NotNull MultiloaderFluidStack other) {
-        return wrapped.containsFluid(((MultiloaderFluidStackImpl) other).wrapped);
+        return getAmount() >= other.getAmount() && isFluidEqual(other);
     }
 
     @Override
     public boolean isFluidStackIdentical(MultiloaderFluidStack other) {
-        return wrapped.isFluidStackIdentical(((MultiloaderFluidStackImpl) other).wrapped);
+        return FluidStack.matches(wrapped, ((MultiloaderFluidStackImpl) other).wrapped);
     }
 
     @Override
     public boolean isFluidEqual(@NotNull ItemStack other) {
-        return wrapped.isFluidEqual(other);
+        var storage = ContainerItemContext.withConstant(other).find(FluidStorage.ITEM);
+        if (storage == null) return false;
+        for (var view : storage.nonEmptyViews())
+            if (getType().equals(view.getResource())) return true;
+        return false;
     }
 
     @Override
     public boolean isLighterThanAir() {
-        return FluidVariantAttributes.isLighterThanAir(wrapped.getType());
+        return FluidVariantAttributes.isLighterThanAir(getType());
     }
 
     @Override
     public FluidIngredient asFluidIngredient() {
-        return FluidIngredient.fromFluidStack(getWrapped());
+        return FluidIngredient.single(getWrapped());
     }
 
     public FluidStack getWrapped() {
@@ -199,7 +215,7 @@ public class MultiloaderFluidStackImpl extends MultiloaderFluidStack {
 
     @Override
     public final int hashCode() {
-        return wrapped.hashCode();
+        return FluidStack.hashFluidAndComponents(wrapped);
     }
 
     /**

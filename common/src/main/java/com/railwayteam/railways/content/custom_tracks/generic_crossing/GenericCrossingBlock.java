@@ -49,10 +49,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.AxisDirection;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
@@ -67,6 +64,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition.Builder;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -175,8 +174,9 @@ public class GenericCrossingBlock extends Block implements IBE<GenericCrossingBl
 
     @Override
     public ItemRequirement getRequiredItems(BlockState state, BlockEntity be) {
-        List<ItemStack> stacks = new ArrayList<>();
-        return new ItemRequirement(ItemUseType.CONSUME, stacks);
+        if (!(be instanceof GenericCrossingBlockEntity crossing))
+            return ItemRequirement.INVALID;
+        return new ItemRequirement(ItemUseType.CONSUME, trackStacks(crossing));
     }
 
     @Override
@@ -298,50 +298,27 @@ public class GenericCrossingBlock extends Block implements IBE<GenericCrossingBl
         return list;
     }
 
-    @Override
-    public void playerWillDestroy(Level pLevel, BlockPos pPos, BlockState pState, Player pPlayer) {
-        super.playerWillDestroy(pLevel, pPos, pState, pPlayer);
-        if (pLevel.isClientSide())
-            return;
-        if (!pPlayer.isCreative())
-            return;
-        withBlockEntityDo(pLevel, pPos, be -> {
-            be.cancelDrops = true;
-        });
+    private static List<ItemStack> trackStacks(GenericCrossingBlockEntity crossing) {
+        var first = crossing.getPrimary().asStack();
+        var second = crossing.getSecondary().asStack();
+        // The schematicannon simulates each stack independently before extracting.
+        if (ItemStack.isSameItemSameComponents(first, second))
+            return List.of(first.copyWithCount(2));
+        return List.of(first, second);
     }
 
+    // Both normal breaking and Create's wrench request loot. Returning it here
+    // also lets Create cancel a protected break before awarding any tracks.
     @Override
-    public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
-        Player player = context.getPlayer();
-        Level level = context.getLevel();
-        if (!level.isClientSide) {
-            BlockEntity blockEntity = level.getBlockEntity(context.getClickedPos());
-            if (blockEntity instanceof GenericCrossingBlockEntity crossingBE) {
-                crossingBE.cancelDrops = true;
-                if (!player.isCreative()) {
-                    Item a = crossingBE.getPrimary().getBlock().asItem();
-                    Item b = crossingBE.getSecondary().getBlock().asItem();
-                    player.getInventory().placeItemBackInInventory(new ItemStack(a));
-                    player.getInventory().placeItemBackInInventory(new ItemStack(b));
-                }
-            }
-        }
-
-        return IWrenchable.super.onSneakWrenched(state, context);
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof GenericCrossingBlockEntity crossing)
+            return new ArrayList<>(trackStacks(crossing));
+        return new ArrayList<>();
     }
 
-    @SuppressWarnings("deprecation")
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock())) {
-            BlockEntity blockEntity = level.getBlockEntity(pos);
-            if (blockEntity instanceof GenericCrossingBlockEntity crossingBE && !crossingBE.cancelDrops) {
-                Item a = crossingBE.getPrimary().getBlock().asItem();
-                Item b = crossingBE.getSecondary().getBlock().asItem();
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), new ItemStack(a));
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), new ItemStack(b));
-            }
-
             TrackPropagator.onRailRemoved(level, pos, state);
             super.onRemove(state, level, pos, newState, isMoving);
         }

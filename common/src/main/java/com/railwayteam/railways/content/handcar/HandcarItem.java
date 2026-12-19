@@ -23,7 +23,6 @@ import com.railwayteam.railways.mixin_interfaces.IDeployAnywayBlockItem;
 import com.railwayteam.railways.mixin_interfaces.IHandcarTrain;
 import com.railwayteam.railways.multiloader.PlayerSelection;
 import com.railwayteam.railways.registry.CRPackets;
-import com.railwayteam.railways.registry.CRTrackMaterials.CRTrackType;
 import com.railwayteam.railways.util.packet.CurvedTrackHandcarPlacementPacket;
 import com.simibubi.create.AllSoundEvents;
 import com.simibubi.create.Create;
@@ -32,7 +31,7 @@ import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.entity.CarriageBogey;
 import com.simibubi.create.content.trains.entity.CarriageContraption;
 import com.simibubi.create.content.trains.entity.Train;
-import com.simibubi.create.content.trains.entity.TrainPacket;
+import com.simibubi.create.content.trains.entity.AddTrainPacket;
 import com.simibubi.create.content.trains.entity.TravellingPoint;
 import com.simibubi.create.content.trains.entity.TravellingPoint.SteerDirection;
 import com.simibubi.create.content.trains.graph.TrackEdge;
@@ -45,7 +44,6 @@ import com.simibubi.create.content.trains.track.BezierTrackPointLocation;
 import com.simibubi.create.content.trains.track.ITrackBlock;
 import com.simibubi.create.content.trains.track.TrackBlockEntity;
 import com.simibubi.create.content.trains.track.TrackBlockOutline;
-import com.simibubi.create.content.trains.track.TrackMaterial.TrackType;
 import com.simibubi.create.content.trains.track.TrackTargetingBlockItem.OverlapResult;
 import com.simibubi.create.foundation.utility.CreateLang;
 import net.createmod.catnip.data.Couple;
@@ -102,8 +100,7 @@ public class HandcarItem extends BlockItem implements IDeployAnywayBlockItem {
             return InteractionResult.FAIL;
 
         if (state.getBlock() instanceof ITrackBlock track) {
-            TrackType trackType = track.getMaterial().trackType;
-            if (!(trackType == TrackType.STANDARD || trackType == CRTrackType.UNIVERSAL))
+            if (!HandcarBlock.supportsTrack(track.getMaterial().trackType))
                 return InteractionResult.FAIL;
             if (level.isClientSide)
                 return InteractionResult.SUCCESS;
@@ -131,7 +128,7 @@ public class HandcarItem extends BlockItem implements IDeployAnywayBlockItem {
                 return InteractionResult.FAIL;
 
             boolean success = placeHandcar(loc, level, player, pos);
-            if (success) {
+            if (success && !player.isCreative()) {
                 stack.shrink(1);
             }
             return success ? InteractionResult.SUCCESS : InteractionResult.FAIL;
@@ -147,34 +144,39 @@ public class HandcarItem extends BlockItem implements IDeployAnywayBlockItem {
         TrackGraph graph = trackGraphLocation.graph;
         TrackNode node1 = graph.locateNode(trackGraphLocation.edge.getFirst());
         TrackNode node2 = graph.locateNode(trackGraphLocation.edge.getSecond());
+        if (node1 == null || node2 == null)
+            return false;
         TrackEdge edge = graph.getConnectionsFrom(node1).get(node2);
-        if (edge == null)
+        if (edge == null || !HandcarBlock.supportsTrack(edge.getTrackMaterial().trackType))
+            return false;
+
+        double length = edge.getLength();
+        double position = trackGraphLocation.position;
+        if (!Double.isFinite(position) || !Double.isFinite(length) || length <= 0 || position < 0 || position > length)
             return false;
 
         double offset = getBogeyBlock().getWheelPointSpacing() / 2;
-        TravellingPoint tp1 = new TravellingPoint(node1, node2, edge, trackGraphLocation.position, false);
-        TravellingPoint tp2 = new TravellingPoint(node1, node2, edge, trackGraphLocation.position, false);
-        tp1.travel(graph, offset, tp1.steer(SteerDirection.NONE, new Vec3(0, 1, 0)));
-        tp2.travel(graph, -offset, tp2.steer(SteerDirection.NONE, new Vec3(0, 1, 0)));/*
-
-        tp1.travel(graph, 10, tp1.steer(SteerDirection.NONE, new Vec3(0, 1, 0)));
-        tp2.travel(graph, 10, tp2.steer(SteerDirection.NONE, new Vec3(0, 1, 0)));
-        tp1.travel(graph, -10, tp1.steer(SteerDirection.NONE, new Vec3(0, 1, 0)));
-        tp2.travel(graph, -10, tp2.steer(SteerDirection.NONE, new Vec3(0, 1, 0)));*/
+        TravellingPoint tp1 = new TravellingPoint(node1, node2, edge, position, false);
+        TravellingPoint tp2 = new TravellingPoint(node1, node2, edge, position, false);
+        // Create clamps blocked points to the end of the track. Do not spawn
+        // a carriage with its wheelbase compressed against a dead end.
+        if (!positionWheel(graph, tp1, offset) || !positionWheel(graph, tp2, -offset))
+            return false;
 
         if (!(level instanceof ServerLevel serverLevel))
             return false;
-        makeTrain(
-            player.getUUID(),
-            graph,
-            tp1,
-            tp2,
-            serverLevel
-        );
+        if (makeTrain(player.getUUID(), graph, tp1, tp2, serverLevel) == null)
+            return false;
 
 
         AllSoundEvents.CONTROLLER_CLICK.play(level, null, soundPos, 1, 1);
         return true;
+    }
+
+    private static boolean positionWheel(TrackGraph graph, TravellingPoint point, double offset) {
+        double moved = point.travel(graph, offset, point.steer(SteerDirection.NONE, new Vec3(0, 1, 0)));
+        return !point.blocked && Math.abs(moved - offset) < 1e-6 && Double.isFinite(point.position)
+            && HandcarBlock.supportsTrack(point.edge.getTrackMaterial().trackType);
     }
 
     @Environment(EnvType.CLIENT)
@@ -188,8 +190,7 @@ public class HandcarItem extends BlockItem implements IDeployAnywayBlockItem {
 
         BezierConnection bc = be.getConnections().get(loc.curveTarget());
 
-        TrackType trackType = bc.getMaterial().trackType;
-        if (!(trackType == TrackType.STANDARD || trackType == CRTrackType.UNIVERSAL))
+        if (bc == null || !HandcarBlock.supportsTrack(bc.getMaterial().trackType))
             return false;
 
         CRPackets.PACKETS.send(new CurvedTrackHandcarPlacementPacket(be.getBlockPos(), loc.curveTarget(),
@@ -222,7 +223,7 @@ public class HandcarItem extends BlockItem implements IDeployAnywayBlockItem {
 
         CarriageBogey bogey = new CarriageBogey(getBogeyBlock(), false, null, tp1, tp2);
         Carriage carriage = new Carriage(bogey, null, 0);
-        Train train = new Train(UUID.randomUUID(), owner, graph, List.of(carriage), new ArrayList<>(), true);
+        Train train = new Train(UUID.randomUUID(), owner, graph, List.of(carriage), new ArrayList<>(), true, 0);
 
         ((IHandcarTrain) train).railways$setHandcar(true);
 
@@ -231,7 +232,7 @@ public class HandcarItem extends BlockItem implements IDeployAnywayBlockItem {
         train.name = Component.translatable("block.railways.handcar");
         train.collectInitiallyOccupiedSignalBlocks();
         Create.RAILWAYS.addTrain(train);
-        CRPackets.PACKETS.sendTo(PlayerSelection.all(), new TrainPacket(train, true));
+        CRPackets.PACKETS.sendTo(PlayerSelection.all(), new AddTrainPacket(train));
         return train;
     }
 
@@ -247,6 +248,10 @@ public class HandcarItem extends BlockItem implements IDeployAnywayBlockItem {
         }
 
         List<Vec3> trackAxes = track.getTrackAxes(level, pos, state);
+        if (targetBezier == null && trackAxes.isEmpty()) {
+            callback.accept(OverlapResult.NO_TRACK, null);
+            return;
+        }
         if (targetBezier == null && trackAxes.size() > 1) {
             callback.accept(OverlapResult.JUNCTION, null);
             return;
@@ -263,9 +268,10 @@ public class HandcarItem extends BlockItem implements IDeployAnywayBlockItem {
         }
 
         Couple<TrackNode> nodes = location.edge.map(location.graph::locateNode);
-        TrackEdge edge = location.graph.getConnection(nodes);
-        if (edge == null)
+        if (nodes.getFirst() == null || nodes.getSecond() == null || location.graph.getConnection(nodes) == null) {
+            callback.accept(OverlapResult.NO_TRACK, null);
             return;
+        }
 
         callback.accept(OverlapResult.VALID, location);
     }

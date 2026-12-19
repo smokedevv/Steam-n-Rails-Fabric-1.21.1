@@ -18,6 +18,7 @@
 
 package com.railwayteam.railways.content.palettes.boiler;
 
+import net.minecraft.world.ItemInteractionResult;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.railwayteam.railways.mixin_interfaces.IHasCustomOutline;
@@ -142,10 +143,10 @@ public class BoilerBlock extends Block implements IWrenchable, IHasCustomOutline
     }
 
     @Override
-    public @NotNull InteractionResult use(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos,
+    public @NotNull ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack usedStack, @NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos,
                                           Player player, @NotNull InteractionHand hand, @NotNull BlockHitResult hit) {
         if (player.isShiftKeyDown() || !player.mayBuild())
-            return InteractionResult.PASS;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
 
         ItemStack heldItem = player.getItemInHand(hand);
 
@@ -154,7 +155,7 @@ public class BoilerBlock extends Block implements IWrenchable, IHasCustomOutline
             return helper.getOffset(player, level, state, pos, hit)
                     .placeInWorld(level, (BlockItem) heldItem.getItem(), player, hand, hit);
 
-        return InteractionResult.PASS;
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override
@@ -274,7 +275,7 @@ public class BoilerBlock extends Block implements IWrenchable, IHasCustomOutline
                 int range = AllConfigs.server().equipment.placementAssistRange.get();
                 if (player != null) {
                     AttributeInstance reach = player.getAttribute(getAttribute());
-                    if (reach != null && reach.hasModifier(ExtendoGripItem.singleRangeAttributeModifier))
+                    if (reach != null && reach.hasModifier(ExtendoGripItem.singleRangeAttributeModifier.id()))
                         range += 4;
                 }
                 int poles = attachedPoles(level, pos, dir);
@@ -297,7 +298,7 @@ public class BoilerBlock extends Block implements IWrenchable, IHasCustomOutline
         }
 
         @ExpectPlatform
-        public static Attribute getAttribute() {
+        public static net.minecraft.core.Holder<Attribute> getAttribute() {
             throw new AssertionError();
         }
     }

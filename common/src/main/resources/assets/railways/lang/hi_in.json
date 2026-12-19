@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "%s से अलग हुआ",
   "advancement.railways.root": "स्टीम न रेल्स में आपका स्वागत है।",
   "block.create.railway_casing.tooltip": "रेलगाड़ी की केसिंग ",
   "block.create.railway_casing.tooltip.summary": "ओपन बोगी मेनू के की (डिफॉल्ट _ALT_) बोगी स्टाइल चुनने के लिए दबाएं।",

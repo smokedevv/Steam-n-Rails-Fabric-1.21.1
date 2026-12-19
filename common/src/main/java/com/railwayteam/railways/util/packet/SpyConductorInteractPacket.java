@@ -22,7 +22,7 @@ import com.railwayteam.railways.content.conductor.ConductorEntity;
 import com.railwayteam.railways.content.conductor.ConductorPossessionController;
 import com.railwayteam.railways.multiloader.C2SPacket;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 
 public class SpyConductorInteractPacket implements C2SPacket {
@@ -32,13 +32,13 @@ public class SpyConductorInteractPacket implements C2SPacket {
         this.pos = pos;
     }
 
-    public SpyConductorInteractPacket(FriendlyByteBuf buf) {
+    public SpyConductorInteractPacket(RegistryFriendlyByteBuf buf) {
         pos = buf.readBlockPos();
     }
 
 
     @Override
-    public void write(FriendlyByteBuf buffer) {
+    public void write(RegistryFriendlyByteBuf buffer) {
         buffer.writeBlockPos(pos);
     }
 

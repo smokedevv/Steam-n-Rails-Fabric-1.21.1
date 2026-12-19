@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:buttons",
+    "minecraft:lever",
+    "railways:track_switch_andesite",
+    "railways:track_switch_brass"
+  ]
+}

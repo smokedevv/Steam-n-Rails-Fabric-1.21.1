@@ -38,7 +38,7 @@ public class UtilsImpl {
 	}
 
     public static void sendHonkPacket(Train train, boolean isHonk) {
-		AllPackets.getChannel().sendToClientsInCurrentServer(new HonkPacket(train, isHonk));
+		net.createmod.catnip.platform.CatnipServices.NETWORK.sendToAllClients(new HonkPacket.Clientbound(train, isHonk));
     }
 
     public static void postChunkEventClient(LevelChunk chunk, boolean load) {

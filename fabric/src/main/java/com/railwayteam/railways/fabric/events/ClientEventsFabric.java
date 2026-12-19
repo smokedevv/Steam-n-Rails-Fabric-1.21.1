@@ -22,9 +22,6 @@ import com.railwayteam.railways.Railways;
 import com.railwayteam.railways.base.reload.ClientResourceReloadListener;
 import com.railwayteam.railways.events.ClientEvents;
 import com.railwayteam.railways.registry.CRParticleTypes;
-import io.github.fabricators_of_create.porting_lib.event.client.ClientWorldEvents;
-import io.github.fabricators_of_create.porting_lib.event.client.KeyInputCallback;
-import io.github.fabricators_of_create.porting_lib.event.client.ParticleManagerRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
@@ -38,11 +35,8 @@ public class ClientEventsFabric {
 	public static void init() {
 		ClientTickEvents.START_CLIENT_TICK.register(ClientEvents::onClientTickStart);
 		ClientTickEvents.END_CLIENT_TICK.register(ClientEvents::onClientTickEnd);
-		KeyInputCallback.EVENT.register((key, scancode, action, mods) -> {
-			ClientEvents.onKeyInput(key, action != 0);
-		});
-		ClientWorldEvents.LOAD.register((mc, level) -> ClientEvents.onClientWorldLoad(level));
-		ParticleManagerRegistrationCallback.EVENT.register(CRParticleTypes::registerFactories);
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((mc, level) -> ClientEvents.onClientWorldLoad(level));
+		CRParticleTypes.registerFactories();
 		ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
 			@Override
 			public ResourceLocation getFabricId() {

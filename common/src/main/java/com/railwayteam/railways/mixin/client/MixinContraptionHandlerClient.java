@@ -27,7 +27,8 @@ import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -52,8 +53,8 @@ public class MixinContraptionHandlerClient {
             return original.call(vec3, entity);
 
         ItemStack stack = player.getItemInHand(interactionHand);
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.getBoolean("ShadowHammer")) {
+        CustomData tag = stack.get(DataComponents.CUSTOM_DATA);
+        if (tag == null || !tag.copyTag().getBoolean("ShadowHammer")) {
             if (!(player.isCreative() && CRConfigs.client().universalShadowWrench.get()))
                 return original.call(vec3, entity);
         }

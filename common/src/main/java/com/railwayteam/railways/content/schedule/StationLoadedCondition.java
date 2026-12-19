@@ -56,12 +56,6 @@ public class StationLoadedCondition extends ScheduleWaitCondition {
     }
 
     @Override
-    protected void writeAdditional(CompoundTag tag) {}
-
-    @Override
-    protected void readAdditional(CompoundTag tag) {}
-
-    @Override
     public ResourceLocation getId() {
         return Railways.asResource("loaded");
     }

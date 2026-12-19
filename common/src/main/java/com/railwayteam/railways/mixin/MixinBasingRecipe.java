@@ -26,12 +26,18 @@ import com.simibubi.create.content.processing.basin.BasinRecipe;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.level.Level;
+import com.google.common.collect.MapMaker;
+import java.util.concurrent.ConcurrentMap;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(BasinRecipe.class)
 public class MixinBasingRecipe {
+    // Recipe objects are replaced on datapack reload. Weak identity keys avoid retaining old recipes.
+    @Unique
+    private static final ConcurrentMap<Recipe<?>, Boolean> railways$ownRecipes = new MapMaker().weakKeys().makeMap();
+
     @WrapOperation(
         method = "apply(Lcom/simibubi/create/content/processing/basin/BasinBlockEntity;Lnet/minecraft/world/item/crafting/Recipe;Z)Z",
         at = @At(
@@ -40,13 +46,16 @@ public class MixinBasingRecipe {
         )
     )
     private static boolean fixDyeWastingRecipe(Ingredient instance, ItemStack stack, Operation<Boolean> original, BasinBlockEntity basin, Recipe<?> recipe, boolean test) {
-        Level level;
-        if (Railways.MOD_ID.equals(recipe.getId().getNamespace()) && (level = basin.getLevel()) != null) {
-            if (ItemStack.isSameItem(stack, recipe.getResultItem(level.registryAccess()))) {
-                return false;
-            }
-        }
+        if (!original.call(instance, stack))
+            return false;
 
-        return original.call(instance, stack);
+        // Create passes a bare Recipe in 1.21. Only resolve its holder for matching
+        // inputs that would otherwise be consumed to reproduce the same item.
+        var level = basin.getLevel();
+        if (level == null || !ItemStack.isSameItem(stack, recipe.getResultItem(level.registryAccess())))
+            return true;
+        return !railways$ownRecipes.computeIfAbsent(recipe, candidate ->
+            level.getRecipeManager().getRecipes().stream()
+                .anyMatch(holder -> holder.value() == candidate && Railways.MOD_ID.equals(holder.id().getNamespace())));
     }
 }

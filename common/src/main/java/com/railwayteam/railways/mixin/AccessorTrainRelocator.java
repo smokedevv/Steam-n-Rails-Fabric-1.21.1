@@ -19,7 +19,7 @@
 package com.railwayteam.railways.mixin;
 
 import com.simibubi.create.content.trains.entity.TrainRelocator;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.BlockPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
@@ -28,12 +28,12 @@ import java.util.UUID;
 @Mixin(TrainRelocator.class)
 public interface AccessorTrainRelocator {
     @Accessor("relocatingTrain")
-    static void railways$setRelocatingTrain(UUID trainId) {;
+    static void railways$setRelocatingTrain(UUID trainId) {
         throw new AssertionError("Mixin failed to apply");
     }
 
     @Accessor("relocatingOrigin")
-    static void railways$setRelocatingOrigin(Vec3 origin) {
+    static void railways$setRelocatingOrigin(BlockPos origin) {
         throw new AssertionError("Mixin failed to apply");
     }
 

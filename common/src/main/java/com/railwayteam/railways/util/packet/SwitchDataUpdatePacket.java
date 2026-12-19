@@ -24,7 +24,7 @@ import com.railwayteam.railways.multiloader.S2CPacket;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 
 public class SwitchDataUpdatePacket implements S2CPacket {
 
@@ -54,7 +54,7 @@ public class SwitchDataUpdatePacket implements S2CPacket {
         return new SwitchDataUpdatePacket();
     }
 
-    public SwitchDataUpdatePacket(FriendlyByteBuf buf) {
+    public SwitchDataUpdatePacket(RegistryFriendlyByteBuf buf) {
         clear = buf.readBoolean();
         if (clear) {
             state = null;
@@ -70,7 +70,7 @@ public class SwitchDataUpdatePacket implements S2CPacket {
     }
 
     @Override
-    public void write(FriendlyByteBuf buffer) {
+    public void write(RegistryFriendlyByteBuf buffer) {
         buffer.writeBoolean(clear);
         if (!clear) {
             buffer.writeInt(state.ordinal());

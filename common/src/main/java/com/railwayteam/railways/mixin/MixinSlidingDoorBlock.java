@@ -67,9 +67,9 @@ public abstract class MixinSlidingDoorBlock {
         }
     }
 
-    @Inject(method = "use", at = @At("HEAD"), remap = true, cancellable = true)
+    @Inject(method = "useWithoutItem", at = @At("HEAD"), remap = true, cancellable = true)
     private void railways$preventSpecialDoorManualOpen(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer,
-                                                  InteractionHand pHand, BlockHitResult pHit,
+                                                  BlockHitResult pHit,
                                                   CallbackInfoReturnable<InteractionResult> cir) {
         boolean lower = pState.getValue(SlidingDoorBlock.HALF) == DoubleBlockHalf.LOWER;
         BlockEntity be = pLevel.getBlockEntity(lower ? pPos : pPos.below());

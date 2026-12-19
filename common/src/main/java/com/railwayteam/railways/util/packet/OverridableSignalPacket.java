@@ -25,7 +25,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
@@ -48,7 +48,7 @@ public class OverridableSignalPacket implements S2CPacket {
         this.distantSignal = distantSignal;
     }
 
-    public OverridableSignalPacket(FriendlyByteBuf buf) {
+    public OverridableSignalPacket(RegistryFriendlyByteBuf buf) {
         blockPos = buf.readBlockPos();
         if (buf.readBoolean()) {
             signalPos = buf.readBlockPos();
@@ -61,7 +61,7 @@ public class OverridableSignalPacket implements S2CPacket {
     }
 
     @Override
-    public void write(FriendlyByteBuf buffer) {
+    public void write(RegistryFriendlyByteBuf buffer) {
         buffer.writeBlockPos(blockPos);
         buffer.writeBoolean(signalPos != null);
         if (signalPos != null)

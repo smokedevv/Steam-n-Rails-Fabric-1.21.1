@@ -18,17 +18,15 @@
 
 package com.railwayteam.railways.multiloader;
 
-import com.railwayteam.railways.Railways;
 import com.railwayteam.railways.registry.CRPackets;
-import com.simibubi.create.foundation.networking.SimplePacketBase;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import dev.architectury.injectables.annotations.ExpectPlatform;
-import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,15 +50,15 @@ public abstract class PacketSet {
 	public final ResourceLocation c2sPacket;
 	public final ResourceLocation s2cPacket;
 
-	private final List<Function<FriendlyByteBuf, S2CPacket>> s2cPackets;
+	private final List<Function<RegistryFriendlyByteBuf, S2CPacket>> s2cPackets;
 	private final Object2IntMap<Class<? extends S2CPacket>> s2cTypes;
-	private final List<Function<FriendlyByteBuf, C2SPacket>> c2sPackets;
+	private final List<Function<RegistryFriendlyByteBuf, C2SPacket>> c2sPackets;
 	private final Object2IntMap<Class<? extends C2SPacket>> c2sTypes;
 
 	protected PacketSet(String id, int version,
-						List<Function<FriendlyByteBuf, S2CPacket>> s2cPackets,
+						List<Function<RegistryFriendlyByteBuf, S2CPacket>> s2cPackets,
 						Object2IntMap<Class<? extends S2CPacket>> s2cTypes,
-						List<Function<FriendlyByteBuf, C2SPacket>> c2sPackets,
+						List<Function<RegistryFriendlyByteBuf, C2SPacket>> c2sPackets,
 						Object2IntMap<Class<? extends C2SPacket>> c2sTypes) {
 		this.id = id;
 		this.version = version;
@@ -71,31 +69,21 @@ public abstract class PacketSet {
 		this.c2sPackets = c2sPackets;
 		this.c2sTypes = c2sTypes;
 
-		c2sPacket = new ResourceLocation(id, "c2s");
-		s2cPacket = new ResourceLocation(id, "s2c");
+		c2sPacket = ResourceLocation.fromNamespaceAndPath(id, "c2s");
+		s2cPacket = ResourceLocation.fromNamespaceAndPath(id, "s2c");
 	}
 
 	/**
 	 * Send the given C2S packet to the server.
 	 */
 	@Environment(EnvType.CLIENT)
-	public void send(C2SPacket packet) {
-		int i = idOfC2S(packet);
-		if (i != -1) {
-			FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-			buf.writeVarInt(i);
-			packet.write(buf);
-			doSendC2S(buf);
-		} else {
-			throw new IllegalArgumentException("Cannot send unregistered C2SPacket: " + packet);
-		}
-	}
+	public abstract void send(C2SPacket packet);
 
 	/**
 	 * Send one of Create's packets to the server.
 	 */
 	@Environment(EnvType.CLIENT)
-	public abstract void send(SimplePacketBase packet);
+	public abstract void send(CustomPacketPayload packet);
 
 	/**
 	 * Send the given S2C packet to the given player.
@@ -107,74 +95,50 @@ public abstract class PacketSet {
 	/**
 	 * Send the given Create packet to the given player.
 	 */
-	public abstract void sendTo(ServerPlayer player, SimplePacketBase packet);
+	public abstract void sendTo(ServerPlayer player, CustomPacketPayload packet);
 
 	/**
 	 * Send the given S2C packet to the given players.
 	 */
-	public void sendTo(PlayerSelection selection, S2CPacket packet) {
-		int i = idOfS2C(packet);
-		if (i != -1) {
-			FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-			buf.writeVarInt(i);
-			packet.write(buf);
-			selection.accept(s2cPacket, buf);
-		} else {
-			throw new IllegalArgumentException("Cannot send unregistered S2CPacket: " + packet);
-		}
-	}
+	public abstract void sendTo(PlayerSelection selection, S2CPacket packet);
 
 	/**
 	 * Send the given Create packet to the given players.
 	 */
-	public abstract void sendTo(PlayerSelection selection, SimplePacketBase packet);
+	public abstract void sendTo(PlayerSelection selection, CustomPacketPayload packet);
 
 	@Environment(EnvType.CLIENT)
 	public abstract void registerS2CListener();
 	public abstract void registerC2SListener();
 
-	@Environment(EnvType.CLIENT)
-	protected abstract void doSendC2S(FriendlyByteBuf buf);
-
-	protected int idOfC2S(C2SPacket packet) {
-		return c2sTypes.getOrDefault(packet.getClass(), -1);
+	protected C2SPacket decodeC2S(RegistryFriendlyByteBuf buffer) {
+		return c2sPackets.get(buffer.readVarInt()).apply(buffer);
 	}
 
-	protected int idOfS2C(S2CPacket packet) {
-		return s2cTypes.getOrDefault(packet.getClass(), -1);
+	protected S2CPacket decodeS2C(RegistryFriendlyByteBuf buffer) {
+		return s2cPackets.get(buffer.readVarInt()).apply(buffer);
 	}
 
-	@Environment(EnvType.CLIENT)
-	@Internal
-	public void handleS2CPacket(Minecraft mc, FriendlyByteBuf buf) {
-		int i = buf.readVarInt();
-		if (i < 0 || i >= s2cPackets.size()) {
-			Railways.LOGGER.error("Invalid S2C Packet {}, ignoring", i);
-			return;
-		}
-		Function<FriendlyByteBuf, S2CPacket> factory = s2cPackets.get(i);
-		S2CPacket packet = factory.apply(buf);
-		mc.execute(() -> packet.handle(mc));
+	protected void encodeC2S(RegistryFriendlyByteBuf buffer, C2SPacket packet) {
+		int index = c2sTypes.getOrDefault(packet.getClass(), -1);
+		if (index < 0) throw new IllegalArgumentException("Unregistered C2S packet " + packet);
+		buffer.writeVarInt(index);
+		packet.write(buffer);
 	}
 
-	@Internal
-	public void handleC2SPacket(ServerPlayer sender, FriendlyByteBuf buf) {
-		int i = buf.readVarInt();
-		if (i < 0 || i >= c2sPackets.size()) {
-			Railways.LOGGER.error("Invalid C2S Packet {}, ignoring", i);
-			return;
-		}
-		Function<FriendlyByteBuf, C2SPacket> factory = c2sPackets.get(i);
-		C2SPacket packet = factory.apply(buf);
-		sender.server.execute(() -> packet.handle(sender));
+	protected void encodeS2C(RegistryFriendlyByteBuf buffer, S2CPacket packet) {
+		int index = s2cTypes.getOrDefault(packet.getClass(), -1);
+		if (index < 0) throw new IllegalArgumentException("Unregistered S2C packet " + packet);
+		buffer.writeVarInt(index);
+		packet.write(buffer);
 	}
 
 	@ExpectPlatform
 	@Internal
 	public static PacketSet create(String id, int version,
-								   List<Function<FriendlyByteBuf, S2CPacket>> s2cPackets,
+								   List<Function<RegistryFriendlyByteBuf, S2CPacket>> s2cPackets,
 								   Object2IntMap<Class<? extends S2CPacket>> s2cTypes,
-								   List<Function<FriendlyByteBuf, C2SPacket>> c2sPackets,
+								   List<Function<RegistryFriendlyByteBuf, C2SPacket>> c2sPackets,
 								   Object2IntMap<Class<? extends C2SPacket>> c2sTypes) {
 		throw new AssertionError();
 	}
@@ -194,12 +158,12 @@ public abstract class PacketSet {
 	}
 
 	public record CheckVersionPacket(int serverVersion) implements S2CPacket {
-		public CheckVersionPacket(FriendlyByteBuf buf) {
+		public CheckVersionPacket(RegistryFriendlyByteBuf buf) {
 			this(buf.readVarInt());
 		}
 
 		@Override
-		public void write(FriendlyByteBuf buffer) {
+		public void write(RegistryFriendlyByteBuf buffer) {
 			buffer.writeVarInt(serverVersion);
 		}
 
@@ -207,9 +171,8 @@ public abstract class PacketSet {
 		public void handle(Minecraft mc) {
 			if (CRPackets.PACKETS.version == serverVersion)
 				return;
-			Component error = Component.literal("Steam n' Rails on the client uses a different network format than the server.")
-					.append(" You should use the same version of the mod on both sides.");
-			mc.getConnection().onDisconnect(error);
+			Component error = Component.translatable("railways.network.version_mismatch");
+			mc.getConnection().getConnection().disconnect(error);
 		}
 	}
 
@@ -217,9 +180,9 @@ public abstract class PacketSet {
 		public final String id;
 		public final int version;
 
-		private final List<Function<FriendlyByteBuf, S2CPacket>> s2cPackets = new ArrayList<>();
+		private final List<Function<RegistryFriendlyByteBuf, S2CPacket>> s2cPackets = new ArrayList<>();
 		private final Object2IntMap<Class<? extends S2CPacket>> s2cTypes = new Object2IntOpenHashMap<>();
-		private final List<Function<FriendlyByteBuf, C2SPacket>> c2sPackets = new ArrayList<>();
+		private final List<Function<RegistryFriendlyByteBuf, C2SPacket>> c2sPackets = new ArrayList<>();
 		private final Object2IntMap<Class<? extends C2SPacket>> c2sTypes = new Object2IntOpenHashMap<>();
 
 		protected Builder(String id, int version) {
@@ -227,13 +190,13 @@ public abstract class PacketSet {
 			this.version = version;
 		}
 
-		public Builder s2c(Class<? extends S2CPacket> clazz, Function<FriendlyByteBuf, S2CPacket> factory) {
+		public Builder s2c(Class<? extends S2CPacket> clazz, Function<RegistryFriendlyByteBuf, S2CPacket> factory) {
 			s2cPackets.add(factory);
 			s2cTypes.put(clazz, s2cPackets.indexOf(factory));
 			return this;
 		}
 
-		public Builder c2s(Class<? extends C2SPacket> clazz, Function<FriendlyByteBuf, C2SPacket> factory) {
+		public Builder c2s(Class<? extends C2SPacket> clazz, Function<RegistryFriendlyByteBuf, C2SPacket> factory) {
 			c2sPackets.add(factory);
 			c2sTypes.put(clazz, c2sPackets.indexOf(factory));
 			return this;

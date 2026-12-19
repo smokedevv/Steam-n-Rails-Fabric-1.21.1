@@ -41,7 +41,7 @@ import java.util.function.UnaryOperator;
 
 @Environment(EnvType.CLIENT)
 public class BufferModelUtils {
-    public static final StitchedSprite SPRUCE_PLANKS_TEMPLATE = new StitchedSprite(new ResourceLocation("block/spruce_planks"));
+    public static final StitchedSprite SPRUCE_PLANKS_TEMPLATE = new StitchedSprite(ResourceLocation.parse("block/spruce_planks"));
     public static final StitchedSprite BIG_BUFFER_TEMPLATE = new StitchedSprite(Railways.asResource("block/buffer/big_buffer"));
     public static final StitchedSprite SMALL_BUFFER_TEMPLATE = new StitchedSprite(Railways.asResource("block/buffer/small_buffer"));
     public static final StitchedSprite SMALL_BUFFER_MONORAIL_TEMPLATE = new StitchedSprite(Railways.asResource("block/buffer/small_buffer_monorail"));
@@ -58,7 +58,7 @@ public class BufferModelUtils {
     public static UnaryOperator<TextureAtlasSprite> getSwapper(@Nullable BlockState planksState) {
         if (planksState == null) return sprite -> null;
         Block planksBlock = planksState.getBlock();
-        ResourceLocation id = CatnipServices.REGISTRIES.getKeyOrThrow(planksBlock);
+        ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(planksBlock);
         String path = id.getPath();
 
         if (path.endsWith("_planks")) {

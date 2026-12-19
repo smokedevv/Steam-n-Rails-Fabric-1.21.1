@@ -28,7 +28,7 @@ import com.simibubi.create.AllItems;
 import com.simibubi.create.foundation.data.TagGen;
 import com.tterrag.registrate.providers.RegistrateTagsProvider;
 import dev.architectury.injectables.annotations.ExpectPlatform;
-import net.minecraft.data.tags.TagsProvider.TagAppender;
+import com.tterrag.registrate.providers.RegistrateTagsProvider.TagAppender;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
@@ -58,7 +58,7 @@ public class CRTagGen {
 	public static void generateBlockTags(RegistrateTagsProvider<Block> prov) {
 		prov.addTag(CRTags.AllBlockTags.SEMAPHORE_POLES.tag)
 				.add(AllBlocks.METAL_GIRDER.get(), AllBlocks.METAL_GIRDER_ENCASED_SHAFT.get())
-				.forceAddTag(BlockTags.FENCES);
+				.addTag(BlockTags.FENCES);
 
 		prov.addTag(CRTags.AllBlockTags.TRACK_CASING_BLACKLIST.tag);
 		prov.addTag(AllBlockTags.TRACK_CASING_WHITELIST.tag)

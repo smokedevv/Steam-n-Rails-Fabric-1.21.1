@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "Sganciato da %s",
   "advancement.railways.root": "Benvenuti nella Steam 'n' Rails",
   "advancement.railways.root.desc": "Che treno fu",
   "advancement.railways.strange_tea": "Non la mia tazza di tè",

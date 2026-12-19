@@ -21,13 +21,13 @@ package com.railwayteam.railways.multiloader;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 
 /**
  * A Packet that is written on the server and handled on the client.
  */
 public interface S2CPacket {
-	void write(FriendlyByteBuf buffer);
+	void write(RegistryFriendlyByteBuf buffer);
 	@Environment(EnvType.CLIENT)
 	void handle(Minecraft mc);
 }

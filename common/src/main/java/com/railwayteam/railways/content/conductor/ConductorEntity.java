@@ -18,11 +18,11 @@
 
 package com.railwayteam.railways.content.conductor;
 
+import com.railwayteam.railways.util.TrainPermissions;
 import com.google.common.collect.ImmutableMap;
 import com.mojang.authlib.GameProfile;
 import com.railwayteam.railways.content.conductor.toolbox.MountedToolbox;
 import com.railwayteam.railways.content.conductor.vent.VentBlock;
-import com.railwayteam.railways.content.switches.TrackSwitchBlock;
 import com.railwayteam.railways.registry.CREntities;
 import com.railwayteam.railways.registry.CRPackets;
 import com.railwayteam.railways.registry.CRTags;
@@ -63,7 +63,7 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
@@ -96,7 +96,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
@@ -163,7 +162,7 @@ public class ConductorEntity extends AbstractGolem {
     public FrequencyListener(String key, Couple<Frequency> frequency) {
       this.key = key;
       this.frequency = frequency;
-      Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(ConductorEntity.this.level, this);
+      Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(ConductorEntity.this.level(), this);
     }
 
     @Override
@@ -282,8 +281,8 @@ public class ConductorEntity extends AbstractGolem {
       for (var freq : this.entries().entrySet()) {
         if (freq.getValue().isPresent()) {
           CompoundTag subTag = new CompoundTag();
-          subTag.put("first", freq.getValue().get().getFirst().getStack().save(new CompoundTag()));
-          subTag.put("second", freq.getValue().get().getSecond().getStack().save(new CompoundTag()));
+          subTag.put("first", freq.getValue().get().getFirst().getStack().saveOptional(registryAccess()));
+          subTag.put("second", freq.getValue().get().getSecond().getStack().saveOptional(registryAccess()));
           tag.put(freq.getKey(), subTag);
         }
       }
@@ -293,8 +292,8 @@ public class ConductorEntity extends AbstractGolem {
     public FrequencyHolder read(CompoundTag tag) {
       for (var freq : this.setters().entrySet()) {
         if (tag.contains(freq.getKey(), Tag.TAG_COMPOUND)) {
-          ItemStack first = ItemStack.of(tag.getCompound(freq.getKey()).getCompound("first"));
-          ItemStack second = ItemStack.of(tag.getCompound(freq.getKey()).getCompound("second"));
+          ItemStack first = ItemStack.parseOptional(registryAccess(), tag.getCompound(freq.getKey()).getCompound("first"));
+          ItemStack second = ItemStack.parseOptional(registryAccess(), tag.getCompound(freq.getKey()).getCompound("second"));
           freq.getValue().accept(Optional.of(Couple.create(Frequency.of(first), Frequency.of(second))));
         } else {
           freq.getValue().accept(Optional.empty());
@@ -408,9 +407,10 @@ public class ConductorEntity extends AbstractGolem {
   private ServerPlayer fakePlayer = null;
   MountedToolbox toolbox = null;
   private List<ItemStack> heldSchedules;
+  private ItemStack jobItem = ItemStack.EMPTY;
 
   private @Nullable ServerPlayer getOrCreateFakePlayer() {
-    if (fakePlayer == null && level instanceof ServerLevel serverLevel)
+    if (fakePlayer == null && level() instanceof ServerLevel serverLevel)
       fakePlayer = EntityUtils.createConductorFakePlayer(serverLevel, this);
     return fakePlayer;
   }
@@ -446,7 +446,7 @@ public class ConductorEntity extends AbstractGolem {
       return;
     }
     BlockPos blockPos = this.getOnPos();
-    super.checkFallDamage(y, onGround, this.level.getBlockState(blockPos), blockPos);
+    super.checkFallDamage(y, onGround, this.level().getBlockState(blockPos), blockPos);
   }
 
   // make public
@@ -463,7 +463,7 @@ public class ConductorEntity extends AbstractGolem {
       }
     });
 
-    if (level instanceof ServerLevel serverLevel) {
+    if (level() instanceof ServerLevel serverLevel) {
       serverLevel.getChunkSource().addRegionTicket(TicketType.POST_TELEPORT, new ChunkPos(this.blockPosition()), 5, this.getId());
     }
 
@@ -514,7 +514,7 @@ public class ConductorEntity extends AbstractGolem {
       return false;
     }
     ServerLevel serverLevel = player.serverLevel();
-    if (serverLevel != level) {
+    if (serverLevel != level()) {
       return false;
     }
     if (player.getCamera() instanceof ConductorEntity conductor && conductor != this) {
@@ -542,11 +542,11 @@ public class ConductorEntity extends AbstractGolem {
   }
 
   public void stopViewing(ServerPlayer player) {
-    if (level.isClientSide || player.getCamera() != this)
+    if (level().isClientSide || player.getCamera() != this)
       return;
 
     SectionPos sentCenter = oldSectionPos;
-    SectionPos playerCenter = player.getLastSectionPos();
+    ChunkTrackingView playerView = player.getChunkTrackingView();
     int viewDistance = player.server.getPlayerList().getViewDistance();
 
     currentlyViewing.clear();
@@ -558,17 +558,13 @@ public class ConductorEntity extends AbstractGolem {
     CRPackets.PACKETS.sendTo(player, new SetCameraViewPacket(player));
 
     if (sentCenter != null) {
+      ChunkTrackingView cameraView = ChunkTrackingView.of(sentCenter.chunk(), viewDistance);
       for (int x = sentCenter.x() - viewDistance - 1;
            x <= sentCenter.x() + viewDistance + 1; x++) {
         for (int z = sentCenter.z() - viewDistance - 1;
              z <= sentCenter.z() + viewDistance + 1; z++) {
-          boolean cameraLoaded = ChunkMap.isChunkInRange(
-                  x, z, sentCenter.x(), sentCenter.z(), viewDistance);
-          boolean playerLoaded = ChunkMap.isChunkInRange(
-                  x, z, playerCenter.x(), playerCenter.z(), viewDistance);
-
-          if (cameraLoaded && !playerLoaded)
-            player.connection.send(new ClientboundForgetLevelChunkPacket(x, z));
+          if (cameraView.contains(x, z) && !playerView.contains(x, z))
+            player.connection.send(new ClientboundForgetLevelChunkPacket(new ChunkPos(x, z)));
         }
       }
     }
@@ -577,22 +573,22 @@ public class ConductorEntity extends AbstractGolem {
   @SuppressWarnings("DuplicatedCode")
   public void onSpyInteract(BlockPos pos) {
     BlockState state;
-    if (this.canReach(pos) && canSpyInteract((state = this.level.getBlockState(pos)))) {
+    if (this.canReach(pos) && canSpyInteract((state = this.level().getBlockState(pos)))) {
       ServerPlayer fakePlayer = getOrCreateFakePlayer();
       if (fakePlayer == null)
         return;
       ClipContext context = new ClipContext(this.getEyePosition(), new Vec3(pos.getX()+0.5, pos.getY()+0.5, pos.getZ()+0.5),
               ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, fakePlayer);
-      BlockHitResult hitResult = level.clip(context);
+      BlockHitResult hitResult = level().clip(context);
       //Railways.LOGGER.info("pos: "+pos+", Hpos: "+hitResult.getBlockPos());
       if (!pos.equals(hitResult.getBlockPos()))
         return;
-      boolean canUse = state.getShape(level, pos).isEmpty() || EntityUtils.handleUseEvent(fakePlayer, InteractionHand.MAIN_HAND, hitResult);
+      boolean canUse = state.getShape(level(), pos).isEmpty() || EntityUtils.handleUseEvent(fakePlayer, InteractionHand.MAIN_HAND, hitResult);
       if (canUse) {
         if (state.getBlock() instanceof VentBlock ventBlock) {
-          ventBlock.teleportConductor(level, pos, this, hitResult.getDirection().getOpposite());
+          ventBlock.teleportConductor(level(), pos, this, hitResult.getDirection().getOpposite());
         } else {
-          state.use(level, fakePlayer, InteractionHand.MAIN_HAND, hitResult);
+          state.useWithoutItem(level(), fakePlayer, hitResult);
         }
       }
     }
@@ -618,7 +614,7 @@ public class ConductorEntity extends AbstractGolem {
 
   @Override
   public boolean isCrouching() {
-    return level.isClientSide ? (visualBaseEntity != null ? visualBaseEntity.isCrouching() : super.isCrouching()) : super.isCrouching();
+    return level().isClientSide ? (visualBaseEntity != null ? visualBaseEntity.isCrouching() : super.isCrouching()) : super.isCrouching();
   }
 
   // make public
@@ -629,11 +625,11 @@ public class ConductorEntity extends AbstractGolem {
   }
 
   public boolean isPossessed() {
-    return level.isClientSide ? ClientHandler.isPossessed(this) : currentlyViewing.get() != null;
+    return level().isClientSide ? ClientHandler.isPossessed(this) : currentlyViewing.get() != null;
   }
 
   public boolean isPossessedAndClient() {
-    return level.isClientSide && isPossessed();
+    return level().isClientSide && isPossessed();
   }
 
   // only used by MouseHandler
@@ -750,7 +746,7 @@ public class ConductorEntity extends AbstractGolem {
   private boolean suffocatesAt(BlockPos pos) {
     AABB aabb = this.getBoundingBox();
     AABB aabb1 = new AABB(pos.getX(), aabb.minY, pos.getZ(), (double)pos.getX() + 1.0, aabb.maxY, (double)pos.getZ() + 1.0).deflate(1.0E-7);
-    return this.level.collidesWithSuffocatingBlock(this, aabb1);
+    return this.level().collidesWithSuffocatingBlock(this, aabb1);
   }
 
   private void moveTowardsClosestSpace(double x, double z) {
@@ -809,7 +805,7 @@ public class ConductorEntity extends AbstractGolem {
   protected FrequencyListener sneakListener;
 
   protected void updateFrequencyListeners() {
-    if (level.isClientSide)
+    if (level().isClientSide)
       return;
     removeFrequencyListeners();
     if (getJob() != Job.REMOTE_CONTROL)
@@ -827,7 +823,7 @@ public class ConductorEntity extends AbstractGolem {
   }
 
   private void removeFrequencyListeners() {
-    if (level.isClientSide)
+    if (level().isClientSide)
       return;
     removeFrequencyListener(forwardListener);
     removeFrequencyListener(backwardListener);
@@ -840,7 +836,7 @@ public class ConductorEntity extends AbstractGolem {
 
   private void removeFrequencyListener(@Nullable FrequencyListener listener) {
     if (listener != null && listener.frequency != null)
-      Create.REDSTONE_LINK_NETWORK_HANDLER.removeFromNetwork(level, listener);
+      Create.REDSTONE_LINK_NETWORK_HANDLER.removeFromNetwork(level(), listener);
   }
 
   public int getForwardSignalStrength() {
@@ -867,7 +863,6 @@ public class ConductorEntity extends AbstractGolem {
 
   public ConductorEntity(EntityType<? extends AbstractGolem> type, Level level) {
     super(type, level);
-    this.setMaxUpStep(0.5f);
   }
 
   public boolean isHoldingSchedules() {
@@ -878,6 +873,13 @@ public class ConductorEntity extends AbstractGolem {
     return this.entityData.get(HOLDING_SCHEDULES);
   }
 
+  private List<ItemStack> takeSchedules() {
+    var schedules = List.copyOf(getHeldSchedules());
+    getHeldSchedules().clear();
+    entityData.set(HOLDING_SCHEDULES, false);
+    return schedules;
+  }
+
   public void addSchedule(ItemStack stack) {
     if (stack.isEmpty()) return;
     getHeldSchedules().add(stack.copy());
@@ -885,15 +887,15 @@ public class ConductorEntity extends AbstractGolem {
   }
 
   @Override
-  protected void defineSynchedData() {
-    super.defineSynchedData();
-    this.entityData.define(COLOR, idFrom(defaultColor()));
-    this.entityData.define(BLOCK, this.blockPosition());
-    this.entityData.define(JOB, Job.DEFAULT.ordinal());
-    this.entityData.define(HOLDING_SCHEDULES, this.isHoldingSchedules());
+  protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    super.defineSynchedData(builder);
+    builder.define(COLOR, idFrom(defaultColor()));
+    builder.define(BLOCK, this.blockPosition());
+    builder.define(JOB, Job.DEFAULT.ordinal());
+    builder.define(HOLDING_SCHEDULES, this.isHoldingSchedules());
     for (Map.Entry<String, Couple<EntityDataAccessor<ItemStack>>> entry : FREQUENCY_DATA.entrySet()) {
       for (boolean first : Iterate.trueAndFalse) {
-        this.entityData.define(entry.getValue().get(first), ItemStack.EMPTY);
+        builder.define(entry.getValue().get(first), ItemStack.EMPTY);
       }
     }
   }
@@ -922,6 +924,7 @@ public class ConductorEntity extends AbstractGolem {
   public static AttributeSupplier.Builder createAttributes() {
     return Mob.createMobAttributes()
       .add(Attributes.MAX_HEALTH, 20.0D)
+      .add(Attributes.STEP_HEIGHT, 0.5D)
       .add(Attributes.MOVEMENT_SPEED, 0.25D)
       .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
       .add(Attributes.ARMOR, 8.0D)
@@ -932,12 +935,12 @@ public class ConductorEntity extends AbstractGolem {
   public void remove(@NotNull RemovalReason reason) {
     removeFrequencyListeners();
     super.remove(reason);
-    WITH_TOOLBOXES.get(level).remove(this);
+    WITH_TOOLBOXES.get(level()).remove(this);
   }
 
   @Override
   public void onClientRemoval() {
-    WITH_TOOLBOXES.get(level).remove(this);
+    WITH_TOOLBOXES.get(level()).remove(this);
   }
 
   @Override
@@ -955,8 +958,9 @@ public class ConductorEntity extends AbstractGolem {
   }
 
   @Override
-  protected float getStandingEyeHeight(@NotNull Pose pPose, @NotNull EntityDimensions pDimensions) {
-    return pDimensions.height * 0.76f;
+  protected EntityDimensions getDefaultDimensions(@NotNull Pose pose) {
+    EntityDimensions dimensions = super.getDefaultDimensions(pose);
+    return dimensions.withEyeHeight(dimensions.height() * 0.76f);
   }
 
   public boolean canReach(Vec3i pos) {
@@ -981,9 +985,9 @@ public class ConductorEntity extends AbstractGolem {
   protected void setToolbox(@Nullable MountedToolbox toolbox) {
     this.toolbox = toolbox;
     if (toolbox != null) {
-      WITH_TOOLBOXES.get(level).add(this);
+      WITH_TOOLBOXES.get(level()).add(this);
     } else {
-      WITH_TOOLBOXES.get(level).remove(this);
+      WITH_TOOLBOXES.get(level()).remove(this);
     }
   }
 
@@ -1015,6 +1019,36 @@ public class ConductorEntity extends AbstractGolem {
     getEntityData().set(JOB, job.ordinal());
   }
 
+  @Override
+  public void onSyncedDataUpdated(@NotNull EntityDataAccessor<?> key) {
+    super.onSyncedDataUpdated(key);
+    if (key == JOB && level().isClientSide && getJob() != Job.TOOLBOX_CARRIER && toolbox != null) {
+      toolbox.setRemoved();
+      setToolbox(null);
+    }
+  }
+
+  private InteractionResult equipJobItem(ItemStack held, Job job) {
+    if (!level().isClientSide) {
+      jobItem = held.copyWithCount(1);
+      held.shrink(1);
+      setJob(job);
+    }
+    return InteractionResult.sidedSuccess(level().isClientSide);
+  }
+
+  private ItemStack takeJobItem() {
+    // Older saves only stored the job. Preserve components when a stack is available.
+    ItemStack result = switch (getJob()) {
+      case SPY -> AllItems.GOGGLES.isIn(jobItem) ? jobItem : AllItems.GOGGLES.asStack();
+      case REMOTE_CONTROL -> AllBlocks.REDSTONE_LINK.isIn(jobItem) ? jobItem : AllBlocks.REDSTONE_LINK.asStack();
+      default -> ItemStack.EMPTY;
+    };
+    jobItem = ItemStack.EMPTY;
+    if (!result.isEmpty()) setJob(Job.DEFAULT);
+    return result;
+  }
+
   public Job getJob() {
     return Job.values()[getEntityData().get(JOB)];
   }
@@ -1028,7 +1062,7 @@ public class ConductorEntity extends AbstractGolem {
 
   public ItemStack unequipToolbox() {
     setJob(Job.DEFAULT);
-    if (level.isClientSide || toolbox == null) {
+    if (level().isClientSide || toolbox == null) {
       if (toolbox != null)
         toolbox.setRemoved();
       setToolbox(null);
@@ -1049,43 +1083,49 @@ public class ConductorEntity extends AbstractGolem {
 
   @Override
   protected @NotNull InteractionResult mobInteract(Player player, @NotNull InteractionHand hand) {
+    if (!TrainPermissions.canInteractWithPassenger(player, this))
+      return InteractionResult.FAIL;
+    // Carry On can already have saved and removed this conductor during the same interaction.
+    if (!isAlive()) return InteractionResult.FAIL;
     if (player.getItemInHand(hand).getItem() instanceof DyeItem di) {
-      setColor (di.getDyeColor());
+      if (level().isClientSide) return InteractionResult.SUCCESS;
+      setColor(di.getDyeColor());
       if (!player.isCreative()) player.getItemInHand(hand).shrink(1);
       return InteractionResult.SUCCESS;
     } else if (player.getItemInHand(hand).getItem().equals(AllBlocks.ANDESITE_CASING.asStack().getItem())) {
-      if(this.getHealth()<this.getMaxHealth()){
+      if (getHealth() < getMaxHealth()) {
+        if (level().isClientSide) return InteractionResult.SUCCESS;
         this.setHealth(this.getMaxHealth());
         if (!player.isCreative()) player.getItemInHand(hand).shrink(1);
-        return InteractionResult.SUCCESS;}
+        return InteractionResult.SUCCESS;
+      }
     } else if (!this.isCarryingToolbox() && isToolbox(player.getItemInHand(hand)) && getJob() == Job.DEFAULT) {
+      if (level().isClientSide) return InteractionResult.SUCCESS;
       this.equipToolbox(player.getItemInHand(hand));
       player.getItemInHand(hand).shrink(1);
       return InteractionResult.SUCCESS;
     } else if (this.isCarryingToolbox()) {
       if (player.isShiftKeyDown() && player.getItemInHand(hand).isEmpty()) {
-        player.setItemInHand(hand, this.unequipToolbox());
-      } else if (!level.isClientSide) {
+        if (!level().isClientSide) player.setItemInHand(hand, this.unequipToolbox());
+      } else if (!level().isClientSide) {
         openToolbox(player);
       }
       return InteractionResult.SUCCESS;
-    } else if (player.getItemInHand(hand).isEmpty() && !getHeldSchedules().isEmpty()) { //retrieve held schedules
-      for (ItemStack item : heldSchedules) {
-        if (!player.addItem(item)) {
-          player.drop(item, false);
-        }
+    } else if (player.getItemInHand(hand).isEmpty() && isHoldingSchedulesClient()) {
+      if (!level().isClientSide) {
+        for (ItemStack item : takeSchedules())
+          player.getInventory().placeItemBackInInventory(item);
       }
-      this.entityData.set(HOLDING_SCHEDULES, false);
-      getHeldSchedules().clear();
+      return InteractionResult.sidedSuccess(level().isClientSide);
     } else if (getJob() == Job.DEFAULT && AllBlocks.REDSTONE_LINK.isIn(player.getItemInHand(hand))) {
-      setJob(Job.REMOTE_CONTROL);
-      player.getItemInHand(hand).shrink(1);
-      return InteractionResult.SUCCESS;
-    } else if (getJob() == Job.REMOTE_CONTROL) {
+      return equipJobItem(player.getItemInHand(hand), Job.REMOTE_CONTROL);
+    } else if (getJob() == Job.DEFAULT && AllItems.GOGGLES.isIn(player.getItemInHand(hand))) {
+      return equipJobItem(player.getItemInHand(hand), Job.SPY);
+    } else if (getJob() == Job.REMOTE_CONTROL || getJob() == Job.SPY) {
       if (player.isShiftKeyDown() && player.getItemInHand(hand).isEmpty()) {
-        player.setItemInHand(hand, AllBlocks.REDSTONE_LINK.asStack());
-        setJob(Job.DEFAULT);
-      } else if (player.getItemInHand(hand).getItem() instanceof LinkedControllerItem) {
+        if (!level().isClientSide) player.setItemInHand(hand, takeJobItem());
+        return InteractionResult.sidedSuccess(level().isClientSide);
+      } else if (getJob() == Job.REMOTE_CONTROL && player.getItemInHand(hand).getItem() instanceof LinkedControllerItem) {
         // copy frequencies from linked controller to conductor
         int i = 0;
         for (var freq : frequencies.settersInOrder()) {
@@ -1094,23 +1134,7 @@ public class ConductorEntity extends AbstractGolem {
         }
         updateFrequencyListeners();
       }
-    } else if (getJob() == Job.DEFAULT && AllItems.GOGGLES.isIn(player.getItemInHand(hand))) {
-      setJob(Job.SPY);
-      player.getItemInHand(hand).shrink(1);
-      return InteractionResult.SUCCESS;
-    } else if (getJob() == Job.SPY) {
-      if (player.isShiftKeyDown() && player.getItemInHand(hand).isEmpty()) {
-        player.setItemInHand(hand, AllItems.GOGGLES.asStack());
-        setJob(Job.DEFAULT);
-      }
     }
-    /*else if (player.getItemInHand(hand).getItem() == Items.PHANTOM_MEMBRANE) {
-      if (level instanceof ServerLevel serverLevel) {
-        List<ServerPlayer> serverPlayers = serverLevel.getServer().getPlayerList().getPlayers(); // tmp for testing
-        if (serverPlayers.size() > 0)
-          startViewing(serverPlayers.get(0));
-      }
-    }*/
     return super.mobInteract(player, hand);
   }
 
@@ -1133,14 +1157,14 @@ public class ConductorEntity extends AbstractGolem {
     if (!sectionPos.equals(oldSectionPos)) {
         setHasSentChunks(false);
     }
-    if (level.isClientSide) {
+    if (level().isClientSide) {
       ConductorPossessionController.tryUpdatePossession(this);
       updatePossessionInputs();
     }
     super.tick();
     if (ventCooldown > 0)
       ventCooldown--;
-    if (level instanceof ServerLevel serverLevel) {
+    if (level() instanceof ServerLevel serverLevel) {
       ServerPlayer player = currentlyViewing.get();
       if (player != null && player.isAlive() && player.getCamera() == this) {
         ChunkPos chunkPos = new ChunkPos(blockPosition());
@@ -1168,9 +1192,8 @@ public class ConductorEntity extends AbstractGolem {
     ConductorEntity result = new ConductorEntity(CREntities.CONDUCTOR.get(), level);
     result.setPos(pos.getX()+0.5, pos.getY(), pos.getZ()+0.5);
     result.setColor(cap.color);
-    result.equipItemIfPossible(stack);
-    level.addFreshEntity(result);
-    return result;
+    result.equipItemIfPossible(stack.copyWithCount(1));
+    return level.addFreshEntity(result) ? result : null;
   }
 
   public boolean isInMinecart() {
@@ -1221,25 +1244,20 @@ public class ConductorEntity extends AbstractGolem {
   }
 
   public boolean canUseBlock (BlockState state) {
-    return state.is(BlockTags.BUTTONS) || state.is(Blocks.LEVER) || state.getBlock() instanceof TrackSwitchBlock;
+    return CRTags.AllBlockTags.CONDUCTOR_USABLE.matches(state);
   }
 
   @Override
-  protected void dropCustomDeathLoot(@NotNull DamageSource pSource, int pLooting, boolean pRecentlyHit) {
-    super.dropCustomDeathLoot(pSource, pLooting, pRecentlyHit);
-    Job job = getJob();
+  protected void dropCustomDeathLoot(@NotNull ServerLevel level, @NotNull DamageSource pSource, boolean pRecentlyHit) {
+    super.dropCustomDeathLoot(level, pSource, pRecentlyHit);
+    ItemStack equipment = takeJobItem();
     ItemStack holdingStack = this.unequipToolbox();
     if (!holdingStack.isEmpty()) {
       this.spawnAtLocation(holdingStack);
     }
-    if (isHoldingSchedules()) {
-      for (ItemStack scheduleStack : getHeldSchedules())
-        this.spawnAtLocation(scheduleStack);
-    }
-    if (job == Job.REMOTE_CONTROL)
-      this.spawnAtLocation(AllBlocks.REDSTONE_LINK.asStack());
-    else if (job == Job.SPY)
-      this.spawnAtLocation(AllItems.GOGGLES.asStack());
+    for (ItemStack scheduleStack : takeSchedules())
+      this.spawnAtLocation(scheduleStack);
+    if (!equipment.isEmpty()) this.spawnAtLocation(equipment);
   }
 
   static class JobBasedGoal extends Goal {
@@ -1323,9 +1341,9 @@ public class ConductorEntity extends AbstractGolem {
 
     protected double getGroundY(Vec3 vec) {
       BlockPos blockPos = BlockPos.containing(vec);
-      return this.conductor.level.getBlockState(blockPos.below()).isAir() ?
+      return this.conductor.level().getBlockState(blockPos.below()).isAir() ?
               vec.y :
-              WalkNodeEvaluator.getFloorLevel(this.conductor.level, blockPos);
+              WalkNodeEvaluator.getFloorLevel(this.conductor.level(), blockPos);
     }
 
     private int honkPacketCooldown = 0;
@@ -1394,7 +1412,7 @@ public class ConductorEntity extends AbstractGolem {
 
         Train train = cce.getCarriage().train;
         if (isSprintKeyPressed && honkPacketCooldown-- <= 0) {
-          train.determineHonk(conductor.level);
+          train.determineHonk(conductor.level());
           if (train.lowHonk != null) {
             Utils.sendHonkPacket(train, true);
             honkPacketCooldown = 5;
@@ -1504,7 +1522,7 @@ public class ConductorEntity extends AbstractGolem {
     public boolean canUse() {
       if (!super.canUse())
         return false;
-      for (Player player : this.conductor.level.players()) {
+      for (Player player : this.conductor.level().players()) {
         if (player.hasLineOfSight(this.conductor)) {
           return ((conductor.distanceToSqr(player)) < 256) && conductor.isLookingAtMe(player);
         }
@@ -1514,7 +1532,7 @@ public class ConductorEntity extends AbstractGolem {
 
     public void start() {
     //  Railways.LOGGER.info("Player looked at me!");
-      Level level      = this.conductor.level;
+      Level level      = this.conductor.level();
       BlockPos pos     = this.conductor.getEntityData().get(BLOCK);
       BlockState state = level.getBlockState(pos);
       Block block      = state.getBlock();
@@ -1532,7 +1550,7 @@ public class ConductorEntity extends AbstractGolem {
           return;
         boolean canUse = state.getShape(level, pos).isEmpty() || EntityUtils.handleUseEvent(fake, InteractionHand.MAIN_HAND, hitResult);
         if (canUse) {
-          state.use(level, fake, InteractionHand.MAIN_HAND, hitResult);
+          state.useWithoutItem(level, fake, hitResult);
         }
       }
     }
@@ -1555,17 +1573,17 @@ public class ConductorEntity extends AbstractGolem {
       if (!super.canUse())
         return false;
       this.target = conductor.entityData.get(BLOCK);
-      if (this.conductor.canReach(target) && this.conductor.canUseBlock(this.conductor.level.getBlockState(this.target))) return true;
+      if (this.conductor.canReach(target) && this.conductor.canUseBlock(this.conductor.level().getBlockState(this.target))) return true;
       // else search
       for (int y= -REACH.getY(); y< REACH.getY(); y++) {
         for (int x= -REACH.getX(); x< REACH.getX(); x++) {
           for (int z= -REACH.getZ(); z< REACH.getZ(); z++) {
             BlockPos at = this.conductor.blockPosition().offset(x, y, z);
-            BlockState state = this.conductor.level.getBlockState(at);
+            BlockState state = this.conductor.level().getBlockState(at);
             if (this.conductor.canUseBlock(state)) {
               ClipContext context = new ClipContext(this.conductor.getEyePosition(), new Vec3(at.getX(), at.getY(), at.getZ()),
-                  ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, null);
-              BlockHitResult hitResult = this.conductor.level.clip(context);
+                  ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, this.conductor);
+              BlockHitResult hitResult = this.conductor.level().clip(context);
               if (hitResult.getBlockPos().equals(at)) {
                 this.target = at;
                 conductor.entityData.set(BLOCK, this.target);
@@ -1590,7 +1608,7 @@ public class ConductorEntity extends AbstractGolem {
     nbt.putByte("color", getEntityData().get(COLOR));
     if (toolbox != null) {
       CompoundTag toolboxTag = new CompoundTag();
-      toolbox.write(toolboxTag, false);
+      toolbox.write(toolboxTag, registryAccess(), false);
       nbt.put("toolboxHolder", toolboxTag);
     }
     if (!getHeldSchedules().isEmpty()) {
@@ -1598,7 +1616,7 @@ public class ConductorEntity extends AbstractGolem {
       boolean hasItem = false;
       for (ItemStack heldSchedule : heldSchedules) {
         if (!heldSchedule.isEmpty()) {
-          schedulesTag.add(heldSchedule.save(new CompoundTag()));
+          schedulesTag.add(heldSchedule.save(registryAccess()));
           hasItem = true;
         }
       }
@@ -1606,6 +1624,7 @@ public class ConductorEntity extends AbstractGolem {
         nbt.put("heldSchedules", schedulesTag);
     }
     nbt.putString("job", getJob().name());
+    if (!jobItem.isEmpty()) nbt.put("jobItem", jobItem.save(registryAccess()));
     nbt.put("frequencies", frequencies.write());
   }
 
@@ -1615,9 +1634,7 @@ public class ConductorEntity extends AbstractGolem {
     if (nbt.contains("color", Tag.TAG_BYTE)) {
       getEntityData().set(COLOR, nbt.getByte("color"));
     }
-    if (nbt.contains("target", Tag.TAG_COMPOUND)) {
-      getEntityData().set(BLOCK, NbtUtils.readBlockPos(nbt.getCompound("target")));
-    }
+    NbtUtils.readBlockPos(nbt, "target").ifPresent(pos -> getEntityData().set(BLOCK, pos));
     if (nbt.contains("toolboxHolder", Tag.TAG_COMPOUND)) {
       setToolbox(MountedToolbox.read(this, nbt.getCompound("toolboxHolder")));
     } else {
@@ -1628,16 +1645,17 @@ public class ConductorEntity extends AbstractGolem {
     } else {
       setJob(Job.DEFAULT);
     }
+    jobItem = ItemStack.parseOptional(registryAccess(), nbt.getCompound("jobItem")).copyWithCount(1);
     getHeldSchedules().clear();
     if (nbt.contains("heldSchedules", Tag.TAG_LIST)) {
       ListTag schedulesTag = nbt.getList("heldSchedules", Tag.TAG_COMPOUND);
       for (int i = 0; i < schedulesTag.size(); i++) {
-        ItemStack stack = ItemStack.of(schedulesTag.getCompound(i));
+        ItemStack stack = ItemStack.parseOptional(registryAccess(), schedulesTag.getCompound(i));
         if (!stack.isEmpty())
           getHeldSchedules().add(stack);
       }
     }
-    if (!level.isClientSide) {
+    if (!level().isClientSide) {
       getEntityData().set(HOLDING_SCHEDULES, isHoldingSchedules());
       frequencies.read(nbt.getCompound("frequencies"));
       updateFrequencyListeners();

@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "Koblet fra %s",
   "advancement.railways.root": "Velkommen til Steam 'n Rails",
   "advancement.railways.root.desc": "Ære være tog",
   "advancement.railways.strange_tea.desc": "Drikk maling\n§7(Skjult fremskritt)",

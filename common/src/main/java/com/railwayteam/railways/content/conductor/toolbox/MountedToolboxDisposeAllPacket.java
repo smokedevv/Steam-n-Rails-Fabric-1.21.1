@@ -18,11 +18,12 @@
 
 package com.railwayteam.railways.content.conductor.toolbox;
 
+import com.railwayteam.railways.util.TrainPermissions;
 import com.railwayteam.railways.content.conductor.ConductorEntity;
 import com.railwayteam.railways.multiloader.C2SPacket;
 import com.simibubi.create.content.equipment.toolbox.ToolboxHandler;
 import dev.architectury.injectables.annotations.ExpectPlatform;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 
@@ -34,18 +35,18 @@ public class MountedToolboxDisposeAllPacket implements C2SPacket {
 		this.toolboxCarrierId = toolboxCarrier.getId();
 	}
 
-	public MountedToolboxDisposeAllPacket(FriendlyByteBuf buffer) {
+	public MountedToolboxDisposeAllPacket(RegistryFriendlyByteBuf buffer) {
 		toolboxCarrierId = buffer.readInt();
 	}
 
 	@Override
-	public void write(FriendlyByteBuf buffer) {
+	public void write(RegistryFriendlyByteBuf buffer) {
 		buffer.writeInt(toolboxCarrierId);
 	}
 
 	@Override
 	public void handle(ServerPlayer player) {
-		Level world = player.level;
+		Level world = player.level();
 		if (world.getEntity(toolboxCarrierId) instanceof ConductorEntity conductorEntity) {
 
 			double maxRange = ToolboxHandler.getMaxRange(player);
@@ -54,7 +55,8 @@ public class MountedToolboxDisposeAllPacket implements C2SPacket {
 				return;
 
 			MountedToolbox toolbox = conductorEntity.getToolbox();
-			if (toolbox == null)
+			if (toolbox == null || toolbox.isRemoved() || !conductorEntity.isAlive()
+                || !TrainPermissions.canInteractWithPassenger(player, conductorEntity))
 				return;
 			boolean sendData = doDisposal(toolbox, player, conductorEntity);
 

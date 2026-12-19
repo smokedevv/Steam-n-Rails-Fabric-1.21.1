@@ -30,6 +30,7 @@ import com.railwayteam.railways.registry.fabric.CRParticleTypesParticleEntryImpl
 import com.simibubi.create.api.connectivity.ConnectivityHandler;
 import com.simibubi.create.api.contraption.BlockMovementChecks;
 import com.simibubi.create.api.contraption.BlockMovementChecks.CheckResult;
+import com.simibubi.create.foundation.transfer.capability.Capabilities;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.core.BlockPos;
@@ -40,7 +41,25 @@ import net.minecraft.world.level.block.state.BlockState;
 public class RailwaysImpl implements ModInitializer {
 	@Override
 	public void onInitialize() {
-		Railways.init();
+        railwaysReady = true;
+        initializeWhenReady();
+    }
+
+    private static boolean railwaysReady;
+    private static boolean createReady;
+    private static boolean initialized;
+
+    public static void afterCreateRegistration() {
+        createReady = true;
+        initializeWhenReady();
+    }
+
+    // Fabric can invoke either entrypoint first. Track block entities must exist
+    // before the Railway Registrate callbacks extend their valid block sets.
+    private static void initializeWhenReady() {
+        if (!railwaysReady || !createReady || initialized) return;
+        initialized = true;
+        Railways.init();
 		CRConfigsImpl.register();
 		CRParticleTypesParticleEntryImpl.register();
 		CommonEventsFabric.init();
@@ -48,6 +67,12 @@ public class RailwaysImpl implements ModInitializer {
 
 	public static void finalizeRegistrate() {
 		Railways.registrate().register();
+		// Create invalidates a cached pipe endpoint when its handler identity changes.
+		// Its generic Fabric fallback allocates a new adapter on every lookup.
+		Capabilities.FluidHandler.BLOCK.registerForBlockEntity((tank, side) -> tank.getCreateHandler(),
+			CRBlockEntitiesImpl.FUEL_TANK.get());
+		Capabilities.FluidHandler.BLOCK.registerForBlockEntity((port, side) -> port.getCreateHandler(),
+			CRBlockEntitiesImpl.PORTABLE_FUEL_INTERFACE.get());
 		Railways.postRegistrationInit();
 	}
 

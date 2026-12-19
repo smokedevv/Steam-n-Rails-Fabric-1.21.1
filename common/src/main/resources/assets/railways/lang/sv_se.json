@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "Frånkopplat från %s",
   "advancement.railways.root": "Välkommen till Steam 'n' Rails",
   "advancement.railways.root.desc": "Här finns tåg",
   "advancement.railways.strange_tea": "Det där är inte Earl Grey",

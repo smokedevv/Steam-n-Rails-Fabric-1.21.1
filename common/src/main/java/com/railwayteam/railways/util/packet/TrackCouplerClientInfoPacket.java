@@ -24,7 +24,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
@@ -37,15 +37,15 @@ public class TrackCouplerClientInfoPacket implements S2CPacket {
         info = te.getClientInfo();
     }
 
-    public TrackCouplerClientInfoPacket(FriendlyByteBuf buf) {
+    public TrackCouplerClientInfoPacket(RegistryFriendlyByteBuf buf) {
         blockPos = buf.readBlockPos();
-        info = new TrackCouplerBlockEntity.ClientInfo(buf.readNbt());
+        info = new TrackCouplerBlockEntity.ClientInfo(buf.readNbt(), buf.registryAccess());
     }
 
     @Override
-    public void write(FriendlyByteBuf buffer) {
+    public void write(RegistryFriendlyByteBuf buffer) {
         buffer.writeBlockPos(blockPos);
-        buffer.writeNbt(info.write());
+        buffer.writeNbt(info.write(buffer.registryAccess()));
     }
 
     @Override

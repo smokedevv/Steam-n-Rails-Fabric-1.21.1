@@ -19,88 +19,64 @@
 package com.railwayteam.railways.registry.fabric;
 
 import com.railwayteam.railways.Railways;
-import com.railwayteam.railways.RailwaysClient;
 import com.railwayteam.railways.annotation.multiloader.ImplClass;
-import com.railwayteam.railways.base.reload.ClientResourceReloadCallback;
 import com.railwayteam.railways.content.palettes.PalettesColor;
 import com.railwayteam.railways.content.palettes.painting.PaintFluid;
-import com.railwayteam.railways.registry.CRFluids;
 import com.simibubi.create.content.fluids.VirtualFluid;
-import com.simibubi.create.foundation.data.CreateRegistrate;
+import com.simibubi.create.foundation.client.extensions.IClientFluidTypeExtensions;
+import com.simibubi.create.foundation.transfer.fluid.FluidStack;
+import com.simibubi.create.foundation.transfer.fluid.FluidType;
 import com.tterrag.registrate.util.entry.FluidEntry;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.transfer.v1.client.fluid.FluidVariantRenderHandler;
-import net.fabricmc.fabric.api.transfer.v1.client.fluid.FluidVariantRendering;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributeHandler;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.inventory.InventoryMenu;
-import net.minecraft.world.level.BlockAndTintGetter;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.component.CustomData;
+
+import java.util.Optional;
+import java.util.function.Consumer;
 
 @ImplClass
-@SuppressWarnings("UnstableApiUsage")
 public class CRFluidsImpl {
-    private static final CreateRegistrate REGISTRATE = Railways.registrate();
-
     public static FluidEntry<VirtualFluid> registerPaint() {
-        return REGISTRATE.virtualFluid("paint")
-            .lang("Paint")
-            .fluidAttributes(PaintFluidVariantAttributeHandler::new)
-            .register();
+        return Railways.registrate().virtualFluid("paint", (properties, still, flow) -> new FluidType(properties) {
+            @Override
+            public Component getDescription(FluidStack stack) {
+                return Component.translatable(color(stack).map(PalettesColor::getPaintNameId)
+                    .orElse("fluid.railways.paint"));
+            }
+
+            @Override
+            @Environment(EnvType.CLIENT)
+            public void initializeClient(Consumer<IClientFluidTypeExtensions> consumer) {
+                consumer.accept(new PaintTextures());
+            }
+        }, VirtualFluid::createSource, VirtualFluid::createFlowing).lang("Paint").register();
+    }
+
+    private static Optional<PalettesColor> color(FluidStack stack) {
+        return PaintFluid.getColor(stack.getComponents().getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag());
     }
 
     @Environment(EnvType.CLIENT)
     public static void initRendering() {
-        PaintFluidVariantRenderHandler handler = new PaintFluidVariantRenderHandler();
-        VirtualFluid paintFluid = CRFluids.PAINT.get();
-        FluidVariantRendering.register(paintFluid.getFlowing(), handler);
-        FluidVariantRendering.register(paintFluid.getSource(), handler);
-        RailwaysClient.registerReloadCallback(handler);
-    }
-
-    public static class PaintFluidVariantAttributeHandler implements FluidVariantAttributeHandler {
-        @Override
-        public Component getName(FluidVariant fluidVariant) {
-            return Component.translatable(PaintFluid.getColor(fluidVariant.getNbt())
-                .map(PalettesColor::getPaintNameId)
-                .orElse("fluid.railways.paint"));
-        }
+        // Registrate installs PaintTextures through FluidType.initializeClient.
     }
 
     @Environment(EnvType.CLIENT)
-    public static class PaintFluidVariantRenderHandler implements FluidVariantRenderHandler, ClientResourceReloadCallback {
-        private final TextureAtlasSprite[][] sprites = new TextureAtlasSprite[PalettesColor.values().length][2];
-
-        @Override
-        public int getColor(FluidVariant fluidVariant, @Nullable BlockAndTintGetter view, @Nullable BlockPos pos) {
-            return -1;
+    private static class PaintTextures implements IClientFluidTypeExtensions {
+        private ResourceLocation texture(String kind, PalettesColor color) {
+            return Railways.asResource("fluid/paint_" + kind + "/" + color.getSerializedName());
         }
 
-        @Override
-        public @Nullable TextureAtlasSprite[] getSprites(FluidVariant fluidVariant) {
-            int index = PaintFluid.getColor(fluidVariant.getNbt())
-                .orElse(PalettesColor.NETHERITE)
-                .ordinal();
-            return sprites[index];
+        @Override public ResourceLocation getStillTexture() { return texture("still", PalettesColor.NETHERITE); }
+        @Override public ResourceLocation getFlowingTexture() { return texture("flow", PalettesColor.NETHERITE); }
+        @Override public ResourceLocation getStillTexture(FluidStack stack) {
+            return texture("still", color(stack).orElse(PalettesColor.NETHERITE));
         }
-
-        @Override
-        public void onResourceManagerReload() {
-            TextureAtlas texture = Minecraft.getInstance()
-                .getModelManager()
-                .getAtlas(InventoryMenu.BLOCK_ATLAS);
-            for (PalettesColor color : PalettesColor.values()) {
-                TextureAtlasSprite[] sp = sprites[color.ordinal()];
-
-                sp[0] = texture.getSprite(Railways.asResource("fluid/paint_still/" + color.getSerializedName()));
-                sp[1] = texture.getSprite(Railways.asResource("fluid/paint_flow/" + color.getSerializedName()));
-            }
+        @Override public ResourceLocation getFlowingTexture(FluidStack stack) {
+            return texture("flow", color(stack).orElse(PalettesColor.NETHERITE));
         }
     }
 }

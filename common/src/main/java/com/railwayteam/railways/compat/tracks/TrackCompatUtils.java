@@ -42,7 +42,6 @@ import com.tterrag.registrate.util.nullness.NonNullConsumer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -101,14 +100,6 @@ public abstract class TrackCompatUtils {
         )::generate);
     }
 
-    public static BlockEntry<TrackBlock> makeTrack(TrackMaterial material, boolean hideInCreativeTabs) {
-        return makeTrack(material, CustomTrackBlockStateGenerator.create(
-            OutputPrefixer.COMPAT,
-            TrackGenTemplate.DEFAULT,
-            TextureMaps.STANDARD.map
-        )::generate, (t) -> {}, (p) -> p, hideInCreativeTabs);
-    }
-
     public static BlockEntry<TrackBlock> makeTrack(TrackMaterial material, NonNullBiConsumer<DataGenContext<Block, TrackBlock>, RegistrateBlockstateProvider> blockstateGen) {
         return makeTrack(material, blockstateGen, (t) -> {});
     }
@@ -122,10 +113,6 @@ public abstract class TrackCompatUtils {
     }
 
     public static BlockEntry<TrackBlock> makeTrack(TrackMaterial material, NonNullBiConsumer<DataGenContext<Block, TrackBlock>, RegistrateBlockstateProvider> blockstateGen, NonNullConsumer<? super TrackBlock> onRegister, Function<BlockBehaviour.Properties, BlockBehaviour.Properties> collectProperties) {
-        return makeTrack(material, blockstateGen, onRegister, collectProperties, false);
-    }
-
-    public static BlockEntry<TrackBlock> makeTrack(TrackMaterial material, NonNullBiConsumer<DataGenContext<Block, TrackBlock>, RegistrateBlockstateProvider> blockstateGen, NonNullConsumer<? super TrackBlock> onRegister, Function<BlockBehaviour.Properties, BlockBehaviour.Properties> collectProperties, boolean hideInCreativeTabs) {
         String owningMod = material.id.getNamespace();
         String name = "track_" + owningMod + "_" + material.resourceName();
 
@@ -149,8 +136,7 @@ public abstract class TrackCompatUtils {
             .onRegister(CreateRegistrate.blockModel(() -> TrackModel::new))
             .onRegister(CRTrackMaterials::addToBlockEntityType)
             .item(TrackBlockItem::new)
-            .removeTab(hideInCreativeTabs ? null : CreativeModeTabs.SEARCH)
-            .model((c, p) -> p.generated(c, new ResourceLocation(owningMod, "item/track/track_"+material.resourceName())))
+            .model((c, p) -> p.generated(c, ResourceLocation.fromNamespaceAndPath(owningMod, "item/track/track_"+material.resourceName())))
             .build()
             .register();
     }

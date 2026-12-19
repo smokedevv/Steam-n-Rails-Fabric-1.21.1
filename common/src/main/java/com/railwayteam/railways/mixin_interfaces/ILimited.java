@@ -26,7 +26,7 @@ public interface ILimited {
     boolean isLimitEnabled();
 
     static StationEditPacket makeLimitEnabledPacket(BlockPos pos, boolean limitEnabled) {
-        StationEditPacket packet = new StationEditPacket(pos);
+        StationEditPacket packet = StationEditPacket.configure(pos, false, null, null);
         ((ILimited) packet).setLimitEnabled(limitEnabled);
         return packet;
     }

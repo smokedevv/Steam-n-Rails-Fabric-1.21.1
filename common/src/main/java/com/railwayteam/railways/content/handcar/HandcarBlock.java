@@ -21,7 +21,11 @@ package com.railwayteam.railways.content.handcar;
 import com.railwayteam.railways.content.custom_bogeys.blocks.base.CRBogeyBlock;
 import com.railwayteam.railways.registry.CRBogeyStyles;
 import com.railwayteam.railways.registry.CRShapes;
+import com.railwayteam.railways.registry.CRTrackMaterials.CRTrackType;
 import com.simibubi.create.content.trains.bogey.BogeySizes;
+import com.simibubi.create.content.trains.bogey.BogeyStyle;
+import com.simibubi.create.content.trains.entity.Carriage;
+import com.simibubi.create.content.trains.track.TrackMaterial.TrackType;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
@@ -32,10 +36,29 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.ParametersAreNonnullByDefault;
+import java.util.Set;
 
 @MethodsReturnNonnullByDefault
 @ParametersAreNonnullByDefault
 public class HandcarBlock extends CRBogeyBlock {
+    private static final Set<TrackType> SUPPORTED_TRACKS = Set.of(
+        TrackType.STANDARD, CRTrackType.NARROW_GAUGE, CRTrackType.WIDE_GAUGE, CRTrackType.UNIVERSAL);
+
+    public static boolean supportsTrack(TrackType type) {
+        return SUPPORTED_TRACKS.contains(type);
+    }
+
+    @Override
+    public Set<TrackType> getValidPathfindingTypes(BogeyStyle style) {
+        return SUPPORTED_TRACKS;
+    }
+
+    @Override
+    public boolean isOnIncompatibleTrack(Carriage carriage, boolean leading) {
+        var point = leading ? carriage.getLeadingPoint() : carriage.getTrailingPoint();
+        return point.edge != null && !supportsTrack(point.edge.getTrackMaterial().trackType);
+    }
+
     public HandcarBlock(Properties props) {
         super(props, CRBogeyStyles.HANDCAR, BogeySizes.SMALL);
     }

@@ -25,7 +25,7 @@ import com.simibubi.create.content.trains.entity.Train;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.level.Level;
 
 import java.util.UUID;
@@ -43,7 +43,7 @@ public class AddTrainEndPacket implements S2CPacket {
         this.doubleEnded = doubleEnded;
     }
 
-    public AddTrainEndPacket(FriendlyByteBuf buf) {
+    public AddTrainEndPacket(RegistryFriendlyByteBuf buf) {
         trainId = buf.readUUID();
         backTrainId = buf.readUUID();
         middleSpacing = buf.readInt();
@@ -51,7 +51,7 @@ public class AddTrainEndPacket implements S2CPacket {
     }
 
     @Override
-    public void write(FriendlyByteBuf buffer) {
+    public void write(RegistryFriendlyByteBuf buffer) {
         buffer.writeUUID(this.trainId);
         buffer.writeUUID(this.backTrainId);
         buffer.writeInt(this.middleSpacing);

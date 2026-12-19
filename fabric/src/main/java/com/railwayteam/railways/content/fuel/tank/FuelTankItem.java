@@ -20,10 +20,12 @@ package com.railwayteam.railways.content.fuel.tank;
 
 import com.railwayteam.railways.registry.fabric.CRBlockEntitiesImpl;
 import com.simibubi.create.api.connectivity.ConnectivityHandler;
-import io.github.fabricators_of_create.porting_lib.fluids.FluidStack;
+import com.simibubi.create.foundation.transfer.fluid.FluidStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -53,8 +55,12 @@ public class FuelTankItem extends BlockItem {
     @Override
     public @NotNull InteractionResult place(@NotNull BlockPlaceContext ctx) {
         IS_PLACING_NBT = FuelTankItem.checkPlacingNbt(ctx);
-        InteractionResult initialResult = super.place(ctx);
-        IS_PLACING_NBT = false;
+        InteractionResult initialResult;
+        try {
+            initialResult = super.place(ctx);
+        } finally {
+            IS_PLACING_NBT = false;
+        }
         if (!initialResult.consumesAction())
             return initialResult;
         tryMultiPlace(ctx);
@@ -67,22 +73,29 @@ public class FuelTankItem extends BlockItem {
         MinecraftServer minecraftserver = level.getServer();
         if (minecraftserver == null)
             return false;
-        CompoundTag nbt = itemStack.getTagElement("BlockEntityTag");
+        CustomData stored = itemStack.get(DataComponents.BLOCK_ENTITY_DATA);
+        CompoundTag nbt = stored == null ? null : stored.copyTag();
         if (nbt != null) {
             nbt.remove("Luminosity");
-            nbt.remove("Size");
-            nbt.remove("Height");
+            nbt.putInt("Size", 1);
+            nbt.putInt("Height", 1);
             nbt.remove("Controller");
             nbt.remove("LastKnownPos");
             if (nbt.contains("TankContent")) {
-                FluidStack fluid = FluidStack.loadFluidStackFromNBT(nbt.getCompound("TankContent"));
+                CompoundTag content = nbt.getCompound("TankContent");
+                FluidStack fluid = FluidStack.parseOptional(level.registryAccess(),
+                    content.contains("Fluid") ? content.getCompound("Fluid") : content);
                 if (!fluid.isEmpty()) {
                     fluid.setAmount(Math.min(FuelTankBlockEntity.getCapacityMultiplier(), fluid.getAmount()));
-                    nbt.put("TankContent", fluid.writeToNBT(new CompoundTag()));
+                    CompoundTag tank = new CompoundTag();
+                    tank.put("Fluid", fluid.saveOptional(level.registryAccess()));
+                    nbt.put("TankContent", tank);
                 }
             }
         }
-        return super.updateCustomBlockEntityTag(blockPos, level, player, itemStack, blockState);
+        ItemStack placement = itemStack.copy();
+        if (nbt != null) placement.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(nbt));
+        return super.updateCustomBlockEntityTag(blockPos, level, player, placement, blockState);
     }
 
     private void tryMultiPlace(BlockPlaceContext ctx) {
@@ -145,19 +158,20 @@ public class FuelTankItem extends BlockItem {
                 if (FuelTankBlock.isTank(blockState))
                     continue;
                 BlockPlaceContext context = BlockPlaceContext.at(ctx, offsetPos, face);
-                player.getCustomData()
-                        .putBoolean("SilenceTankSound", true);
+                player.getPersistentData().putBoolean("SilenceTankSound", true);
                 IS_PLACING_NBT = checkPlacingNbt(context);
-                super.place(context);
-                IS_PLACING_NBT = false;
-                player.getCustomData()
-                        .getBoolean("SilenceTankSound");
+                try {
+                    super.place(context);
+                } finally {
+                    IS_PLACING_NBT = false;
+                    player.getPersistentData().remove("SilenceTankSound");
+                }
             }
         }
     }
 
     public static boolean checkPlacingNbt(BlockPlaceContext ctx) {
         ItemStack item = ctx.getItemInHand();
-        return BlockItem.getBlockEntityData(item) != null;
+        return item.has(DataComponents.BLOCK_ENTITY_DATA);
     }
 }

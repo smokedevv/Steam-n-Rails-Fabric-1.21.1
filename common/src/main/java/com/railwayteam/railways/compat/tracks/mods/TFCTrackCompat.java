@@ -21,13 +21,12 @@ package com.railwayteam.railways.compat.tracks.mods;
 import com.railwayteam.railways.Railways;
 import com.railwayteam.railways.compat.Mods;
 import com.railwayteam.railways.compat.tracks.GenericTrackCompat;
-import com.railwayteam.railways.mixin.AccessorIngredient$TagValue;
+import com.simibubi.create.foundation.recipe.CompoundIngredient;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.crafting.Ingredient;
 
-import java.util.stream.Stream;
 
 public class TFCTrackCompat extends GenericTrackCompat {
     TFCTrackCompat() {
@@ -36,10 +35,10 @@ public class TFCTrackCompat extends GenericTrackCompat {
 
     @Override
     protected Ingredient getIngredientForRail() {
-        return Ingredient.fromValues(Stream.of(
-                AccessorIngredient$TagValue.railways$create(TagKey.create(Registries.ITEM, new ResourceLocation("forge", "rods/wrought_iron"))),
-                AccessorIngredient$TagValue.railways$create(TagKey.create(Registries.ITEM, new ResourceLocation("forge", "rods/zinc")))
-        ));
+        return CompoundIngredient.of(
+                Ingredient.of(TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "rods/wrought_iron"))),
+                Ingredient.of(TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "rods/zinc")))
+        );
     }
 
     @Override

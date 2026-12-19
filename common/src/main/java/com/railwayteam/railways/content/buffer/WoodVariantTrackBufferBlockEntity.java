@@ -63,8 +63,8 @@ public class WoodVariantTrackBufferBlockEntity extends TrackBufferBlockEntity im
     }
 
     @Override
-    protected void read(CompoundTag compound, boolean clientPacket) {
-        super.read(compound, clientPacket);
+    protected void read(CompoundTag compound, net.minecraft.core.HolderLookup.Provider registries, boolean clientPacket) {
+        super.read(compound, registries, clientPacket);
         BlockState prevMaterial = material;
         if (!compound.contains("Material"))
             return;
@@ -78,8 +78,8 @@ public class WoodVariantTrackBufferBlockEntity extends TrackBufferBlockEntity im
     }
 
     @Override
-    public void write(CompoundTag compound, boolean clientPacket) {
-        super.write(compound, clientPacket);
+    public void write(CompoundTag compound, net.minecraft.core.HolderLookup.Provider registries, boolean clientPacket) {
+        super.write(compound, registries, clientPacket);
         compound.put("Material", NbtUtils.writeBlockState(material));
     }
 }

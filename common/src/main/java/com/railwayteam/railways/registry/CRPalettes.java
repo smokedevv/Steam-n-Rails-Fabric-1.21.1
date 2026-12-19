@@ -48,7 +48,6 @@ import com.simibubi.create.foundation.block.connected.SimpleCTBehaviour;
 import com.simibubi.create.foundation.data.CreateRegistrate;
 import com.simibubi.create.foundation.item.ItemDescription;
 import com.tterrag.registrate.builders.BlockBuilder;
-import com.tterrag.registrate.providers.ProviderType;
 import com.tterrag.registrate.providers.loot.RegistrateBlockLootTables;
 import com.tterrag.registrate.util.entry.BlockEntry;
 import com.tterrag.registrate.util.nullness.NonNullUnaryOperator;
@@ -462,6 +461,7 @@ public class CRPalettes {
     @SafeVarargs
     private static BlockEntry<?> locometalBoiler(TransformerProvider transformer, PalettesColor color, String colorString, String colorName, TagKey<Item>... tags) {
         return REGISTRATE.block(joinUnderscore(colorString, "locometal_boiler"), BoilerBlock::new)
+            .clientExtension(() -> com.simibubi.create.foundation.block.render.ReducedDestroyEffects::new)
             .transform(transformer.get())
             .transform(BuilderTransformers.locoMetalBoiler(color, null))
             .onRegister(connectedTextures(() -> new BoilerCTBehaviour(CRSpriteShifts.BOILER_SIDE.get(color))))
@@ -475,6 +475,7 @@ public class CRPalettes {
     @SafeVarargs
     private static BlockEntry<?> brassWrappedLocometalBoiler(TransformerProvider transformer, PalettesColor color, String colorString, String colorName, TagKey<Item>... tags) {
         return REGISTRATE.block(joinUnderscore(colorString, "brass_wrapped_locometal_boiler"), BoilerBlock::new)
+            .clientExtension(() -> com.simibubi.create.foundation.block.render.ReducedDestroyEffects::new)
             .transform(transformer.get())
             .transform(BuilderTransformers.locoMetalBoiler(color, Wrapping.BRASS))
             .onRegister(connectedTextures(() -> new BoilerCTBehaviour(CRSpriteShifts.BRASS_WRAPPED_BOILER_SIDE.get(color))))
@@ -488,6 +489,7 @@ public class CRPalettes {
     @SafeVarargs
     private static BlockEntry<?> copperWrappedLocometalBoiler(TransformerProvider transformer, PalettesColor color, String colorString, String colorName, TagKey<Item>... tags) {
         return REGISTRATE.block(joinUnderscore(colorString, "copper_wrapped_locometal_boiler"), BoilerBlock::new)
+            .clientExtension(() -> com.simibubi.create.foundation.block.render.ReducedDestroyEffects::new)
             .transform(transformer.get())
             .transform(BuilderTransformers.locoMetalBoiler(color, Wrapping.COPPER))
             .onRegister(connectedTextures(() -> new BoilerCTBehaviour(CRSpriteShifts.COPPER_WRAPPED_BOILER_SIDE.get(color))))
@@ -501,6 +503,7 @@ public class CRPalettes {
     @SafeVarargs
     private static BlockEntry<?> ironWrappedLocometalBoiler(TransformerProvider transformer, PalettesColor color, String colorString, String colorName, TagKey<Item>... tags) {
         return REGISTRATE.block(joinUnderscore(colorString, "iron_wrapped_locometal_boiler"), BoilerBlock::new)
+            .clientExtension(() -> com.simibubi.create.foundation.block.render.ReducedDestroyEffects::new)
             .transform(transformer.get())
             .transform(BuilderTransformers.locoMetalBoiler(color, Wrapping.IRON))
             .onRegister(connectedTextures(() -> new BoilerCTBehaviour(CRSpriteShifts.IRON_WRAPPED_BOILER_SIDE.get(color))))
@@ -609,7 +612,6 @@ public class CRPalettes {
                 .lang(joinSpace(colorName, type.getLangName(), "Locometal Window"))
                 .addLayer(() -> RenderType::cutoutMipped)
                 .tag(BlockTags.IMPERMEABLE)
-                .removeTag(ProviderType.BLOCK_TAGS, AllTags.AllBlockTags.WRENCH_PICKUP.tag)
                 .loot(RegistrateBlockLootTables::dropWhenSilkTouch)
                 .onRegister(connectedTextures(() -> new PalettesPillarCTBehaviour(CRSpriteShifts.WINDOWS.get(type).get(color))))
                 .item()

@@ -40,6 +40,20 @@ public class LiquidFuelType {
 
     private int fuelTicks = 400;
     private boolean invalid = false;
+    private float speedMultiplier = 1;
+    private float accelerationMultiplier = 1;
+
+    public float getSpeedMultiplier() {
+        return speedMultiplier;
+    }
+
+    public float getAccelerationMultiplier() {
+        return accelerationMultiplier;
+    }
+
+    public static float validMultiplier(float value) {
+        return Float.isFinite(value) && value > 0 && value <= 10 ? value : 1;
+    }
 
     public LiquidFuelType() { }
 
@@ -72,12 +86,12 @@ public class LiquidFuelType {
                                 String string = primitive.getAsString();
 
                                 if (string.startsWith("#")) {
-                                    TagKey<Fluid> tag = TagKey.create(Registries.FLUID, new ResourceLocation(primitive.getAsString().substring(1)));
+                                    TagKey<Fluid> tag = TagKey.create(Registries.FLUID, ResourceLocation.parse(primitive.getAsString().substring(1)));
                                     if (tag != null) {
                                         type.fluidTags.add(() -> tag);
                                     }
                                 } else {
-                                    Fluid fluid = BuiltInRegistries.FLUID.get(new ResourceLocation(primitive.getAsString()));
+                                    Fluid fluid = BuiltInRegistries.FLUID.getOptional(ResourceLocation.parse(string)).orElse(null);
                                     if (fluid != null) {
                                         type.fluids.add(() -> fluid);
                                     }
@@ -91,6 +105,10 @@ public class LiquidFuelType {
             }
 
             parseJsonPrimitive(object, "fuel_ticks", JsonPrimitive::isNumber, primitive -> type.fuelTicks = primitive.getAsInt());
+            parseJsonPrimitive(object, "speed_multiplier", JsonPrimitive::isNumber, primitive ->
+                type.speedMultiplier = validMultiplier(primitive.getAsFloat()));
+            parseJsonPrimitive(object, "acceleration_multiplier", JsonPrimitive::isNumber, primitive ->
+                type.accelerationMultiplier = validMultiplier(primitive.getAsFloat()));
             parseJsonPrimitive(object, "invalid", JsonPrimitive::isBoolean, primitive -> type.invalid = primitive.getAsBoolean());
         } catch (Exception ignored) {}
 

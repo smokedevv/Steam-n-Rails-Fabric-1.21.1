@@ -26,7 +26,7 @@ import com.railwayteam.railways.content.custom_tracks.CustomTrackBlockStateGener
 import com.railwayteam.railways.content.custom_tracks.gen_template.OutputPrefixer;
 import com.railwayteam.railways.content.custom_tracks.gen_template.TextureMaps;
 import com.railwayteam.railways.content.custom_tracks.gen_template.TrackGenTemplate;
-import com.railwayteam.railways.mixin.AccessorIngredient$TagValue;
+import com.simibubi.create.foundation.recipe.CompoundIngredient;
 import com.railwayteam.railways.multiloader.CommonTags;
 import com.railwayteam.railways.registry.CRBlocks;
 import com.railwayteam.railways.registry.CRTrackMaterials;
@@ -45,7 +45,6 @@ import net.minecraft.world.level.block.Block;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 import static com.railwayteam.railways.Railways.registrate;
 import static com.railwayteam.railways.compat.tracks.TrackCompatUtils.buildCompatModels;
@@ -158,7 +157,7 @@ public class GenericTrackCompat {
     }
 
     protected ResourceLocation asResource(String path) {
-        return new ResourceLocation(modid, path);
+        return ResourceLocation.fromNamespaceAndPath(modid, path);
     }
 
     protected ResourceLocation getSlabLocation(String name) {
@@ -170,10 +169,10 @@ public class GenericTrackCompat {
     }
 
     protected Ingredient getIngredientForRail() {
-        return Ingredient.fromValues(Stream.of(
-                AccessorIngredient$TagValue.railways$create(CommonTags.IRON_NUGGETS.tag),
-                AccessorIngredient$TagValue.railways$create(CommonTags.ZINC_NUGGETS.tag)
-        ));
+        return CompoundIngredient.of(
+                Ingredient.of(CommonTags.IRON_NUGGETS.tag),
+                Ingredient.of(CommonTags.ZINC_NUGGETS.tag)
+        );
     }
 
     private TrackMaterial wideVariant(TrackMaterial material) {

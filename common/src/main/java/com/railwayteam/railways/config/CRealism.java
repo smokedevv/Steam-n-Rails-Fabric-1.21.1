@@ -24,6 +24,14 @@ import net.createmod.catnip.config.ConfigBase;
 public class CRealism extends ConfigBase {
     public final ConfigBool realisticTrains = b(false, "realisticTrains", Comments.realisticTrains);
     public final ConfigBool realisticFuelTanks = b(true, "realisticFuelTanks", Comments.realisticFuelTanks);
+    public final ConfigInt solidFuelConsumptionMultiplier = i(1, 1, Integer.MAX_VALUE, "solidFuelConsumptionMultiplier",
+        "Divide burn time per solid fuel item by this number, down to one tick. Liquid fuel is unaffected.");
+    public final ConfigFloat narrowGaugeSpeedMultiplier = f(1, 0.01f, 10, "narrowGaugeSpeedMultiplier",
+        "Multiplier for straight and turning speeds on narrow gauge track.");
+    public final ConfigFloat standardGaugeSpeedMultiplier = f(1, 0.01f, 10, "standardGaugeSpeedMultiplier",
+        "Multiplier for straight and turning speeds on standard gauge track.");
+    public final ConfigFloat wideGaugeSpeedMultiplier = f(1, 0.01f, 10, "wideGaugeSpeedMultiplier",
+        "Multiplier for straight and turning speeds on wide gauge track.");
 
     @Override
     public String getName() {

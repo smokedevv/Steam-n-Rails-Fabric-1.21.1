@@ -18,13 +18,18 @@
 
 package com.railwayteam.railways.mixin;
 
+import com.railwayteam.railways.util.TrainPermissions;
 import com.railwayteam.railways.mixin_interfaces.ILimited;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.graph.TrackGraphLocation;
 import com.simibubi.create.content.trains.station.GlobalStation;
 import com.simibubi.create.content.trains.station.StationBlockEntity;
 import com.simibubi.create.content.trains.station.StationEditPacket;
-import net.minecraft.network.FriendlyByteBuf;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mutable;
+import org.spongepowered.asm.mixin.Shadow;
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -34,6 +39,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = StationEditPacket.class, remap = false)
 public abstract class MixinStationEditPacket implements ILimited {
     private Boolean limitEnabled;
+    @Shadow @Final private boolean dropSchedule;
+    @Shadow @Final private boolean assemblyMode;
+    @Shadow @Final private Boolean tryAssemble;
 
     @Override
     public void setLimitEnabled(boolean limitEnabled) {
@@ -42,37 +50,41 @@ public abstract class MixinStationEditPacket implements ILimited {
 
     @Override
     public boolean isLimitEnabled() {
-        return limitEnabled;
+        return Boolean.TRUE.equals(limitEnabled);
     }
 
-    // inject right before
-    //      buffer.writeBoolean(assemblyMode);
-    //		buffer.writeUtf(name);
-    @Inject(method = "writeSettings", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/FriendlyByteBuf;writeBoolean(Z)Lio/netty/buffer/ByteBuf;", ordinal = 4, remap = true), cancellable = true)
-    private void writeLimitEnabled(FriendlyByteBuf buffer, CallbackInfo ci) {
-        buffer.writeBoolean(limitEnabled != null);
-        if (limitEnabled != null) {
-            buffer.writeBoolean(limitEnabled);
-            ci.cancel();
-            return;
-        }
+    @Shadow @Final @Mutable
+    public static StreamCodec<ByteBuf, StationEditPacket> STREAM_CODEC;
+
+    @Inject(method = "<clinit>", at = @At("RETURN"))
+    private static void railways$extendStationCodec(CallbackInfo ci) {
+        var original = STREAM_CODEC;
+        STREAM_CODEC = StreamCodec.of((buffer, packet) -> {
+            original.encode(buffer, packet);
+            Boolean limit = ((MixinStationEditPacket) (Object) packet).limitEnabled;
+            buffer.writeBoolean(limit != null);
+            if (limit != null)
+                buffer.writeBoolean(limit);
+        }, buffer -> {
+            StationEditPacket packet = original.decode(buffer);
+            if (buffer.readBoolean())
+                ((ILimited) packet).setLimitEnabled(buffer.readBoolean());
+            return packet;
+        });
     }
 
-    // inject right before
-    // 		assemblyMode = buffer.readBoolean();
-    //		name = buffer.readUtf(256);
-    @Inject(method = "readSettings", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/FriendlyByteBuf;readBoolean()Z", ordinal = 4, remap = true), cancellable = true)
-    private void readLimitEnabled(FriendlyByteBuf buffer, CallbackInfo ci) {
-        if (buffer.readBoolean()) {
-            limitEnabled = buffer.readBoolean();
-            ci.cancel();
-            return;
-        }
-    }
-
-    @Inject(method = "applySettings(Lnet/minecraft/server/level/ServerPlayer;Lcom/simibubi/create/content/trains/station/StationBlockEntity;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getBlock()Lnet/minecraft/world/level/block/Block;"), remap = true)
+    @Inject(method = "applySettings(Lnet/minecraft/server/level/ServerPlayer;Lcom/simibubi/create/content/trains/station/StationBlockEntity;)V",
+        at = @At("HEAD"), cancellable = true)
     private void applyLimit(ServerPlayer player, StationBlockEntity te, CallbackInfo ci) {
+        if (limitEnabled == null && (dropSchedule || assemblyMode || Boolean.FALSE.equals(tryAssemble))) {
+            GlobalStation station = te.getStation();
+            if (station != null && !TrainPermissions.canModify(player, station.getPresentTrain())) {
+                ci.cancel();
+                return;
+            }
+        }
         if (limitEnabled != null) {
+            ci.cancel();
             GlobalStation station = te.getStation();
             TrackGraphLocation graphLocation = te.edgePoint.determineGraphLocation();
             if (station != null && graphLocation != null) {

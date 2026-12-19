@@ -19,7 +19,8 @@
 package com.railwayteam.railways.content.conductor.toolbox.fabric;
 
 import com.simibubi.create.content.equipment.toolbox.ToolboxInventory;
-import io.github.fabricators_of_create.porting_lib.transfer.TransferUtil;
+import com.simibubi.create.foundation.transfer.item.ItemHandlerHelper;
+import net.minecraft.world.item.ItemStack;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,19 +28,11 @@ import net.minecraft.world.item.ItemStack;
 
 public class MountedToolboxEquipPacketImpl {
 	public static void doEquip(ServerPlayer player, int hotbarSlot, ItemStack held, ToolboxInventory inv) {
-		try (Transaction t = TransferUtil.getTransaction()) {
-			ItemVariant stack = ItemVariant.of(held);
-			long count = held.getCount();
-			long inserted = inv.insert(stack, count, t);
-			if (inserted != count)
-				inserted += TransferUtil.insertToMainInv(player, stack, count - inserted);
-			long remainder = count - inserted;
-			if (remainder != count) {
-				t.commit();
-				ItemStack newStack = player.getSlot(hotbarSlot).get().copy();
-				newStack.setCount((int) remainder);
-				player.getInventory().setItem(hotbarSlot, newStack);
-			}
+		ItemStack remainder = ItemHandlerHelper.insertItemStacked(inv, held, false);
+		if (!remainder.isEmpty()) {
+			var main = new com.simibubi.create.content.equipment.toolbox.ItemReturnInvWrapper(player.getInventory());
+			remainder = ItemHandlerHelper.insertItemStacked(main, remainder, false);
 		}
+		player.getInventory().setItem(hotbarSlot, remainder);
 	}
 }

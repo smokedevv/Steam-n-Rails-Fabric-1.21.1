@@ -23,6 +23,9 @@ import com.railwayteam.railways.registry.advancement.CRAdvancement;
 import com.railwayteam.railways.registry.advancement.CRAdvancement.Builder;
 import com.simibubi.create.AllItems;
 import net.minecraft.advancements.Advancement;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
@@ -83,17 +86,17 @@ public class CRAdvancements implements DataProvider {
 
 	@Override
 	public CompletableFuture<?> run(CachedOutput cache) {
-		PathProvider pathProvider = output.createPathProvider(PackOutput.Target.DATA_PACK, "advancements");
+		HolderLookup.Provider registries = VanillaRegistries.createLookup();
+		PathProvider pathProvider = output.createPathProvider(PackOutput.Target.DATA_PACK, "advancement");
 		List<CompletableFuture<?>> futures = new ArrayList<>();
 
 		Set<ResourceLocation> set = Sets.newHashSet();
-		Consumer<Advancement> consumer = (advancement) -> {
-			ResourceLocation id = advancement.getId();
+		Consumer<AdvancementHolder> consumer = (advancement) -> {
+			ResourceLocation id = advancement.id();
 			if (!set.add(id))
 				throw new IllegalStateException("Duplicate advancement " + id);
 			Path path = pathProvider.json(id);
-			futures.add(DataProvider.saveStable(cache, advancement.deconstruct()
-				.serializeToJson(), path));
+			futures.add(DataProvider.saveStable(cache, registries, Advancement.CODEC, advancement.value(), path));
 		};
 
 		for (CRAdvancement advancement : ENTRIES)

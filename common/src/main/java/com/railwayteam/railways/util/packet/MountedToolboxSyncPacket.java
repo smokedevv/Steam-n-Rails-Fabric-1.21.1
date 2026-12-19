@@ -24,7 +24,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 
@@ -37,13 +37,13 @@ public class MountedToolboxSyncPacket implements S2CPacket {
     this.nbt = nbt;
   }
 
-  public MountedToolboxSyncPacket(FriendlyByteBuf buf) {
+  public MountedToolboxSyncPacket(RegistryFriendlyByteBuf buf) {
     id = buf.readInt();
     nbt = buf.readNbt();
   }
 
   @Override
-  public void write(FriendlyByteBuf buffer) {
+  public void write(RegistryFriendlyByteBuf buffer) {
     buffer.writeInt(this.id);
     buffer.writeNbt(this.nbt);
   }
@@ -55,7 +55,7 @@ public class MountedToolboxSyncPacket implements S2CPacket {
     if (level != null) {
       Entity target = level.getEntity(this.id);
       if (target instanceof ConductorEntity conductor) {
-        conductor.getOrCreateToolboxHolder().read(this.nbt, true);
+        conductor.getOrCreateToolboxHolder().read(this.nbt, conductor.registryAccess(), true);
       }
     }
   }

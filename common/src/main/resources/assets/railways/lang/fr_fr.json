@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "Détaché de %s",
   "advancement.railways.root": "Bienvenue sur Steam 'n' Rails",
   "advancement.railways.root.desc": "Gare Au Train !",
   "advancement.railways.strange_tea": "Ce n'est pas de l'Earl Grey",

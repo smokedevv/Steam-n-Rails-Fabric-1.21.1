@@ -1,0 +1,123 @@
+architectury {
+    platformSetupLoomIde()
+    fabric()
+}
+base.archivesName = 'Steam_Rails'
+configurations {
+    common
+    bundled
+    compileClasspath.extendsFrom common
+    runtimeClasspath.extendsFrom common
+    developmentFabric.extendsFrom common
+}
+dependencies {
+    common(project(path: ':common', configuration: 'namedElements')) { transitive = false }
+    bundled(project(path: ':common', configuration: 'transformProductionFabric')) { transitive = false }
+    modCompileOnly('dev.emi:emi-fabric:1.1.24+1.21.1:api') { transitive = false }
+    modImplementation('com.github.Chocohead:Fabric-ASM:v2.3') { transitive = false }
+    include 'com.github.Chocohead:Fabric-ASM:v2.3'
+}
+processResources {
+    from '../common/src/main/resources/railways.accesswidener'
+    from '../common/src/main/resources/railways-common.mixins.json'
+
+    from('../common/src/main/resources/resourcepacks') { into 'resourcepacks' }
+    filesMatching('fabric.mod.json') { expand project.properties }
+}
+jar {
+    dependsOn configurations.bundled
+    from({ configurations.bundled.collect { zipTree(it) } }) {
+        exclude 'railways.accesswidener', 'railways-common.mixins.json', 'META-INF/MANIFEST.MF'
+    }
+    exclude 'architectury.common.json'
+    from '../LICENSE'
+}
+sourceSets.main.java.exclude '**/base/data/recipe/fabric/RailwaysMechanicalCraftingRecipeGenImpl.java'
+
+def productionJar = tasks.named('remapJar').flatMap { it.archiveFile }
+def verifyPort = tasks.register('verifyPortJar') {
+    group = 'verification'
+    description = 'Check production Fabric metadata, entrypoints, mixins and data layout.'
+    inputs.file(productionJar)
+    doLast {
+        new java.util.zip.ZipFile(productionJar.get().asFile).withCloseable { zip ->
+            def names = zip.entries().collect { it.name }
+            def required = { String path ->
+                if (!zip.getEntry(path)) throw new GradleException("Missing file in Fabric jar: $path")
+                zip.getEntry(path)
+            }
+            def json = { String path ->
+                zip.getInputStream(required(path)).withCloseable { stream ->
+                    new groovy.json.JsonSlurper().parse(stream, 'UTF-8')
+                }
+            }
+            if (names.size() != names.toSet().size()) throw new GradleException('Duplicate jar entries')
+            def metadata = json('fabric.mod.json')
+            assert metadata.depends.minecraft == '1.21.1'
+            assert metadata.custom['railways:port_author'] == 'smokedev1'
+            required(metadata.accessWidener)
+            metadata.entrypoints.values().flatten().each { required(it.replace('.', '/') + '.class') }
+            metadata.mixins.each { path ->
+                def config = json(path)
+                if (config.plugin) required(config.plugin.replace('.', '/') + '.class')
+                ['mixins', 'client', 'server'].each { side ->
+                    config[side]?.each { required((config.package + '.' + it).replace('.', '/') + '.class') }
+                }
+            }
+            assert metadata.jars?.any { it.file.toLowerCase().contains('fabric-asm') }
+            metadata.jars.each { required(it.file) }
+            assert !names.any { it ==~ /data\/railways\/(recipes|loot_tables|advancements)\/.+/ }
+            required('data/railways/loot_table/entities/conductor.json')
+            required('LICENSE')
+            assert json('data/railways/recipe/crafting/reset_remote_lens.json').type == 'railways:reset_remote_lens'
+            assert !names.any { it.endsWith('/RailwaysProbe.class') || it.endsWith('/VentParticleProbe.class') || it.endsWith('/TrainPermissionChecks.class') }
+            def english = json('assets/railways/lang/en_us.json')
+            def arguments = { value -> value.findAll(/%(?:[0-9]+[$])?[sd]/).sort() }
+            ['uk_ua', 'ru_ru'].each { locale ->
+                def translations = json("assets/railways/lang/${locale}.json")
+                english.each { key, value ->
+                    assert translations[key]?.trim() : "Missing translation $locale $key"
+                    assert arguments(translations[key]) == arguments(value) : "Mismatched placeholders $locale $key"
+                }
+            }
+            // Vanilla shaped crafting also accepts a left-right reflection.
+            def patterns = [:]
+            names.findAll { it.startsWith('data/railways/recipe/crafting/') && it.endsWith('.json') }.each { path ->
+                def recipe = json(path)
+                if (recipe.type != 'minecraft:crafting_shaped') return
+                def rows = recipe.pattern.collect { row -> row.collect { symbol -> recipe.key[symbol] } }
+                [rows, rows.collect { it.reverse() }].each { grid ->
+                    def result = recipe.result
+                    def previous = patterns.put(grid, result)
+                    assert previous == null || previous == result : "Conflicting recipe $path with $previous"
+                }
+            }
+            def checkAsset = { id, folder, extension ->
+                if (id instanceof String && id.startsWith('railways:'))
+                    required("assets/railways/${folder}/${id.substring(9)}.${extension}")
+            }
+            names.findAll { it.startsWith('assets/railways/models/') && it.endsWith('.json') }.each { path ->
+                def model = json(path)
+                checkAsset(model.parent, 'models', 'json')
+                model.textures?.values()?.each { checkAsset(it, 'textures', 'png') }
+            }
+            names.findAll { it.startsWith('assets/railways/blockstates/') && it.endsWith('.json') }.each { path ->
+                def state = json(path)
+                def choices = (state.variants?.values() ?: []) + (state.multipart?.collect { it.apply } ?: [])
+                choices.flatten().each { checkAsset(it.model, 'models', 'json') }
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn verifyPort }
+
+// Load the regression checks only in a dedicated development run.
+if (providers.gradleProperty('railwaysSmoke').isPresent()) {
+    sourceSets.test.java.srcDir '../port/tests/java'
+    sourceSets.test.resources.srcDir '../port/tests/resources'
+    configurations.testCompileClasspath.extendsFrom configurations.common
+    tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
+        dependsOn testClasses
+        classpath sourceSets.test.output
+    }
+}

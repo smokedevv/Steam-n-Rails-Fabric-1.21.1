@@ -58,13 +58,13 @@ import java.util.Optional;
 
 @Mixin(value = TrackBlock.class, remap = false)
 public class MixinTrackBlock {
-  @Inject(method = "use", at = @At("HEAD"), cancellable = true, remap = true)
-  private void extendedUse(BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> cir) {
+  @Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true, remap = true)
+  private void extendedUse(net.minecraft.world.item.ItemStack heldStack, BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<net.minecraft.world.ItemInteractionResult> cir) {
     //noinspection ConstantValue
     if (!(((Object) this) instanceof MonorailTrackBlock)) {
       InteractionResult result = CustomTrackBlock.casingUse(state, world, pos, player, hand, hit);
       if (result != null) {
-        cir.setReturnValue(result);
+        cir.setReturnValue(result == InteractionResult.FAIL ? net.minecraft.world.ItemInteractionResult.FAIL : net.minecraft.world.ItemInteractionResult.SUCCESS);
       }
     }
   }

@@ -265,11 +265,17 @@ public class CRBlocks {
                 SmokestackStyle.STEEL,
                 "block.railways.smokestack"
             );
-            group.registerDefaultEntry(SmokestackStyle.STEEL, ItemEntry.cast(REGISTRATE.get("smokestack_" + variant, Registries.ITEM)));
+            group.registerDefaultEntry(SmokestackStyle.STEEL, smokestackItem(variant));
             cycleGroupSupplier.prime(group);
         }
 
         return BLOCK;
+    }
+
+    private static ItemEntry<BlockStateBlockItem<SmokestackStyle>> smokestackItem(String variant) {
+        // Registrate's ItemBuilder creates an ItemEntry, but get() exposes its RegistryEntry base.
+        return (ItemEntry<BlockStateBlockItem<SmokestackStyle>>)
+            REGISTRATE.<Item, BlockStateBlockItem<SmokestackStyle>>get("smokestack_" + variant, Registries.ITEM);
     }
 
     private static Pair<BlockEntry<VariableSmokeStackBlock>, BlockEntry<SmokeStackExtenderBlock>> makeVariableSmokeStack(
@@ -320,7 +326,7 @@ public class CRBlocks {
             SmokestackStyle.STEEL,
             "block.railways.smokestack"
         );
-        group.registerDefaultEntry(SmokestackStyle.STEEL, ItemEntry.cast(REGISTRATE.get("smokestack_" + variant, Registries.ITEM)));
+        group.registerDefaultEntry(SmokestackStyle.STEEL, smokestackItem(variant));
         cycleGroupSupplier.prime(group);
 
         baseSupplier.prime(BASE);

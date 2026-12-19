@@ -18,6 +18,7 @@
 
 package com.railwayteam.railways.content.conductor.toolbox;
 
+import net.minecraft.core.component.DataComponents;
 import com.railwayteam.railways.content.conductor.ConductorEntity;
 import com.railwayteam.railways.mixin.AccessorBlockEntity;
 import com.railwayteam.railways.mixin.AccessorToolboxBlockEntity;
@@ -45,18 +46,13 @@ public class MountedToolbox extends ToolboxBlockEntity {
   public MountedToolbox(ConductorEntity parent, DyeColor dyeColor) {
     super(AllBlockEntityTypes.TOOLBOX.get(), parent.blockPosition(), AllBlocks.TOOLBOXES.get(dyeColor).getDefaultState());
     this.parent = parent;
-    setLevel(parent.level);
+    setLevel(parent.level());
     setLazyTickRate(10);
   }
 
   public void readFromItem(ItemStack stack) {
-    CompoundTag tag = stack.getTag();
-    if (tag == null)
-      return;
-    readInventory(tag.getCompound("Inventory"));
-    if (tag.contains("UniqueId"))
-      setUniqueId(tag.getUUID("UniqueId"));
-    if (stack.hasCustomHoverName())
+    applyComponentsFromItemStack(stack);
+    if (stack.has(DataComponents.CUSTOM_NAME))
       setCustomName(stack.getHoverName());
   }
 
@@ -72,8 +68,8 @@ public class MountedToolbox extends ToolboxBlockEntity {
   }
 
   @Override
-  public void read(CompoundTag compound, boolean clientPacket) {
-    super.read(compound, clientPacket);
+  public void read(CompoundTag compound, net.minecraft.core.HolderLookup.Provider registries, boolean clientPacket) {
+    super.read(compound, registries, clientPacket);
     if (compound.contains("Color", CompoundTag.TAG_INT)) {
       DyeColor color = DyeColor.byId(compound.getInt("Color"));
       // change the color by setting the stored state and updating the color provider
@@ -83,8 +79,8 @@ public class MountedToolbox extends ToolboxBlockEntity {
   }
 
   @Override
-  public void write(CompoundTag compound, boolean clientPacket) {
-    super.write(compound, clientPacket);
+  public void write(CompoundTag compound, net.minecraft.core.HolderLookup.Provider registries, boolean clientPacket) {
+    super.write(compound, registries, clientPacket);
     compound.putInt("Color", getColor().getId());
   }
 
@@ -102,7 +98,7 @@ public class MountedToolbox extends ToolboxBlockEntity {
     if (level == null || level.isClientSide)
       return;
     CompoundTag nbt = new CompoundTag();
-    this.write(nbt, true);
+    this.write(nbt, parent.registryAccess(), true);
     PacketSender.syncMountedToolboxNBT(this.parent, nbt);
   }
 
@@ -113,7 +109,7 @@ public class MountedToolbox extends ToolboxBlockEntity {
 
   public static MountedToolbox read(ConductorEntity parent, CompoundTag compound) {
     MountedToolbox holder = new MountedToolbox(parent, DyeColor.BROWN);
-    holder.read(compound, false);
+    holder.read(compound, parent.registryAccess(), false);
     return holder;
   }
 
@@ -125,28 +121,19 @@ public class MountedToolbox extends ToolboxBlockEntity {
   public ItemStack getDisplayStack() {
     ItemStack stack = new ItemStack(AllBlocks.TOOLBOXES.get(getColor()).get());
     if (hasCustomName())
-      stack.setHoverName(getCustomName());
+      stack.set(DataComponents.CUSTOM_NAME, getCustomName());
     return stack;
   }
 
   public ItemStack getCloneItemStack() {
     ItemStack stack = getDisplayStack();
-    CompoundTag tag = stack.getOrCreateTag();
-
-    CompoundTag data = new CompoundTag();
-    write(data, false);
-    CompoundTag inv = data.getCompound("Inventory");
-    tag.put("Inventory", inv);
-
-    tag.putUUID("UniqueId", getUniqueId());
-
+    stack.applyComponents(collectComponents());
     return stack;
   }
 
-  @Override
   public void sendToMenu(FriendlyByteBuf buffer) {
     buffer.writeVarInt(parent.getId());
-    buffer.writeNbt(getUpdateTag());
+    buffer.writeNbt(getUpdateTag(parent.registryAccess()));
   }
 
   @ExpectPlatform

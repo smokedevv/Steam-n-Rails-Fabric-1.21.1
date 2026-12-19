@@ -2,15 +2,21 @@ package com.railwayteam.railways.content.palettes.boiler.fabric;
 
 import com.google.common.base.Preconditions;
 import com.google.gson.JsonObject;
-import io.github.fabricators_of_create.porting_lib.data.ExistingFileHelper;
-import io.github.fabricators_of_create.porting_lib.models.generators.CustomLoaderBuilder;
-import io.github.fabricators_of_create.porting_lib.models.generators.ModelBuilder;
+import com.simibubi.create.foundation.data.modelgen.ExistingFileHelper;
+
+import com.simibubi.create.foundation.data.modelgen.ModelBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 
-public class ObjModelBuilder<T extends ModelBuilder<T>> extends CustomLoaderBuilder<T> {
+public class ObjModelBuilder<T extends ModelBuilder<T>> {
     public static <T extends ModelBuilder<T>> ObjModelBuilder<T> begin(T parent, ExistingFileHelper existingFileHelper) {
         return new ObjModelBuilder<>(parent, existingFileHelper);
+    }
+
+    private final T parent;
+
+    public T end() {
+        return parent;
     }
 
     private ResourceLocation modelLocation;
@@ -21,18 +27,13 @@ public class ObjModelBuilder<T extends ModelBuilder<T>> extends CustomLoaderBuil
     private ResourceLocation mtlOverride;
 
     // needed so that the right loader is called for forge and fabric
-    private static final ResourceLocation FORGE_OBJ = new ResourceLocation("forge", "obj");
-    private static final ResourceLocation PORTING_LIB_LOADER = new ResourceLocation("porting_lib", "loader");
-    private static final ResourceLocation PORTING_LIB_OBJ = new ResourceLocation("porting_lib", "obj");
 
     protected ObjModelBuilder(T parent, ExistingFileHelper existingFileHelper) {
-        super(FORGE_OBJ, parent, existingFileHelper);
+        this.parent = parent;
     }
 
     public ObjModelBuilder<T> modelLocation(ResourceLocation modelLocation) {
         Preconditions.checkNotNull(modelLocation, "modelLocation must not be null");
-        Preconditions.checkArgument(existingFileHelper.exists(modelLocation, PackType.CLIENT_RESOURCES),
-                "OBJ Model %s does not exist in any known resource pack", modelLocation);
         this.modelLocation = modelLocation;
         return this;
     }
@@ -59,17 +60,13 @@ public class ObjModelBuilder<T extends ModelBuilder<T>> extends CustomLoaderBuil
 
     public ObjModelBuilder<T> overrideMaterialLibrary(ResourceLocation mtlOverride) {
         Preconditions.checkNotNull(mtlOverride, "mtlOverride must not be null");
-        Preconditions.checkArgument(existingFileHelper.exists(mtlOverride, PackType.CLIENT_RESOURCES),
-                "OBJ Model %s does not exist in any known resource pack", mtlOverride);
         this.mtlOverride = mtlOverride;
         return this;
     }
 
-    @Override
     public JsonObject toJson(JsonObject json) {
-        json = super.toJson(json);
 
-        json.addProperty(PORTING_LIB_LOADER.toString(), PORTING_LIB_OBJ.toString());
+        json.addProperty("loader", "neoforge:obj");
 
         Preconditions.checkNotNull(modelLocation, "modelLocation must not be null");
 

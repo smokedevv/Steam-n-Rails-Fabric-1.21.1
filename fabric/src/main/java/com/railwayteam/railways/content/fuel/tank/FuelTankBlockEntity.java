@@ -26,19 +26,17 @@ import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.fluid.SmartFluidTank;
 import com.simibubi.create.infrastructure.config.AllConfigs;
-import io.github.fabricators_of_create.porting_lib.block.CustomRenderBoundingBoxBlockEntity;
-import io.github.fabricators_of_create.porting_lib.fluids.FluidStack;
-import io.github.fabricators_of_create.porting_lib.transfer.TransferUtil;
-import io.github.fabricators_of_create.porting_lib.transfer.fluid.FluidTank;
+import com.simibubi.create.foundation.transfer.fluid.FluidStack;
+import com.simibubi.create.foundation.transfer.fluid.IFluidHandler.FluidAction;
+import com.simibubi.create.foundation.transfer.fluid.FluidTank;
 import net.createmod.catnip.animation.LerpedFloat;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import com.simibubi.create.foundation.transfer.capability.bridge.StorageFluidHandler;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributeHandler;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SidedStorageBlockEntity;
-import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
-import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -56,16 +54,14 @@ import java.util.function.Consumer;
 
 import static java.lang.Math.abs;
 
-public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation, IMultiBlockEntityContainer.Fluid, CustomRenderBoundingBoxBlockEntity, SidedStorageBlockEntity {
+public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation, IMultiBlockEntityContainer.Fluid, SidedStorageBlockEntity {
     private static final int MAX_SIZE = 3;
 
     protected boolean forceFluidLevelUpdate;
     protected FuelFluidHandler tankInventory;
-    protected FluidTank exposedTank;
     protected BlockPos controller;
     protected BlockPos lastKnownPos;
     protected boolean updateConnectivity;
-    protected boolean updateCapability;
     protected boolean window;
     protected int luminosity;
     protected int width;
@@ -83,11 +79,9 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
         tankInventory = createInventory();
         forceFluidLevelUpdate = true;
         updateConnectivity = false;
-        updateCapability = false;
         window = true;
         height = 1;
         width = 1;
-//		refreshCapability(); // fabric: lazy init to prevent access too early
     }
 
     protected FuelTankBlockEntity.FuelFluidHandler createInventory() {
@@ -119,10 +113,6 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
             return;
         }
 
-        if (updateCapability) {
-            updateCapability = false;
-            refreshCapability();
-        }
         if (updateConnectivity)
             updateConnectivity();
         if (fluidLevel != null)
@@ -158,7 +148,7 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
             return;
 
         FluidVariantAttributeHandler handler = FluidVariantAttributes.getHandlerOrDefault(newFluidStack.getFluid());
-        FluidVariant variant = newFluidStack.getType();
+        FluidVariant variant = FluidVariant.of(newFluidStack.getFluid(), newFluidStack.getComponentsPatch());
         int luminosity = (int) (handler.getLuminance(variant) / 1.2f);
         boolean reversed = handler.isLighterThanAir(variant);
         int maxY = (int) ((getFillState() * height) + 1);
@@ -233,9 +223,9 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
 
     public void applyFluidTankSize(int blocks) {
         tankInventory.setCapacity(blocks * getCapacityMultiplier());
-        long overflow = tankInventory.getFluidAmount() - tankInventory.getCapacity();
+        int overflow = tankInventory.getFluidAmount() - tankInventory.getCapacity();
         if (overflow > 0)
-            TransferUtil.extract(tankInventory, tankInventory.variant, overflow);
+            tankInventory.drain(overflow, FluidAction.EXECUTE);
         forceFluidLevelUpdate = true;
     }
 
@@ -259,7 +249,6 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
                 getLevel().setBlock(worldPosition, state, 23);
         }
 
-        refreshCapability();
         setChanged();
         sendData();
     }
@@ -334,16 +323,11 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
         if (controller.equals(this.controller))
             return;
         this.controller = controller;
-        refreshCapability();
         setChanged();
         sendData();
     }
 
-    private void refreshCapability() {
-        exposedTank = handlerForCapability();
-    }
-
-    private FluidTank handlerForCapability() {
+    FluidTank handlerForCapability() {
         return isController() ? tankInventory :
                 getControllerBE() != null ? getControllerBE().handlerForCapability() : new FluidTank(0);
     }
@@ -367,12 +351,12 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
         if (controllerBE == null)
             return false;
         return containedFluidTooltip(tooltip, isPlayerSneaking,
-                controllerBE.getFluidStorage(null));
+                controllerBE.handlerForCapability());
     }
 
     @Override
-    protected void read(CompoundTag compound, boolean clientPacket) {
-        super.read(compound, clientPacket);
+    protected void read(CompoundTag compound, net.minecraft.core.HolderLookup.Provider registries, boolean clientPacket) {
+        super.read(compound, registries, clientPacket);
 
         BlockPos controllerBefore = controller;
         int prevSize = width;
@@ -385,30 +369,24 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
         lastKnownPos = null;
 
         if (compound.contains("LastKnownPos"))
-            lastKnownPos = NbtUtils.readBlockPos(compound.getCompound("LastKnownPos"));
+            lastKnownPos = NbtUtils.readBlockPos(compound, "LastKnownPos").orElse(null);
         if (compound.contains("Controller"))
-            controller = NbtUtils.readBlockPos(compound.getCompound("Controller"));
+            controller = NbtUtils.readBlockPos(compound, "Controller").orElse(null);
 
         if (isController()) {
             window = compound.getBoolean("Window");
-            width = compound.getInt("Size");
-            height = compound.getInt("Height");
+            width = Math.max(1, compound.getInt("Size"));
+            height = Math.max(1, compound.getInt("Height"));
             tankInventory.setCapacity(getTotalTankSize() * getCapacityMultiplier());
-            tankInventory.readFromNBT(compound.getCompound("TankContent"));
-            if (tankInventory.getSpace() < 0) {
-                try (Transaction t = TransferUtil.getTransaction()) {
-                    tankInventory.extract(tankInventory.variant, -tankInventory.getSpace(), t);
-                    t.commit();
-                }
-            }
+            tankInventory.readFromNBT(registries, compound.getCompound("TankContent"));
+            int overflow = tankInventory.getFluidAmount() - tankInventory.getCapacity();
+            if (overflow > 0) tankInventory.drain(overflow, FluidAction.EXECUTE);
         }
 
         if (compound.contains("ForceFluidLevel") || fluidLevel == null)
             fluidLevel = LerpedFloat.linear()
                     .startWithValue(getFillState());
 
-        updateCapability = true;
-        
         if (!clientPacket)
             return;
 
@@ -441,7 +419,7 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
     }
 
     @Override
-    public void write(CompoundTag compound, boolean clientPacket) {
+    public void write(CompoundTag compound, net.minecraft.core.HolderLookup.Provider registries, boolean clientPacket) {
         if (updateConnectivity)
             compound.putBoolean("Uninitialized", true);
         if (lastKnownPos != null)
@@ -450,12 +428,12 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
             compound.put("Controller", NbtUtils.writeBlockPos(controller));
         if (isController()) {
             compound.putBoolean("Window", window);
-            compound.put("TankContent", tankInventory.writeToNBT(new CompoundTag()));
+            compound.put("TankContent", tankInventory.writeToNBT(registries, new CompoundTag()));
             compound.putInt("Size", width);
             compound.putInt("Height", height);
         }
         compound.putInt("Luminosity", luminosity);
-        super.write(compound, clientPacket);
+        super.write(compound, registries, clientPacket);
 
         if (!clientPacket)
             return;
@@ -486,8 +464,8 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
         return MAX_SIZE;
     }
 
-    public static long getCapacityMultiplier() {
-        return AllConfigs.server().fluids.fluidTankCapacity.get() * FluidConstants.BUCKET;
+    public static int getCapacityMultiplier() {
+        return AllConfigs.server().fluids.fluidTankCapacity.get() * FluidStack.BUCKET_VOLUME;
     }
 
     public static int getMaxHeight() {
@@ -590,7 +568,7 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
     }
 
     @Override
-    public long getTankSize(int tank) {
+    public int getTankSize(int tank) {
         return getCapacityMultiplier();
     }
 
@@ -611,27 +589,29 @@ public class FuelTankBlockEntity extends SmartBlockEntity implements IHaveGoggle
     }
 
     @Nullable
+    public StorageFluidHandler getCreateHandler() {
+        FuelTankBlockEntity owner = getControllerBE();
+        return owner == null || !owner.isController() ? null : owner.tankInventory.createHandler;
+    }
+
+    @Nullable
     @Override
     public Storage<FluidVariant> getFluidStorage(@Nullable Direction direction) {
-        if (exposedTank == null)
-            refreshCapability();
-        return exposedTank;
+        FuelTankBlockEntity owner = getControllerBE();
+        return owner == null || !owner.isController() ? null : owner.tankInventory.storage;
     }
 
     public static class FuelFluidHandler extends SmartFluidTank {
-        public FuelFluidHandler(long capacity, Consumer<FluidStack> updateCallback) {
+        private final FuelTankStorage storage = new FuelTankStorage(this);
+        private final StorageFluidHandler createHandler = new StorageFluidHandler(storage);
+
+        public FuelFluidHandler(int capacity, Consumer<FluidStack> updateCallback) {
             super(capacity, updateCallback);
         }
 
-        public boolean isFluidValid(FluidVariant stack) {
-            return LiquidFuelTrainHandler.isFuelForTanks(stack.getFluid());
-        }
-
         @Override
-        public long insert(FluidVariant insertedVariant, long maxAmount, TransactionContext transaction) {
-            if (!isFluidValid(insertedVariant))
-                return 0;
-            return super.insert(insertedVariant, maxAmount, transaction);
+        public boolean isFluidValid(FluidStack stack) {
+            return LiquidFuelTrainHandler.isFuelForTanks(stack.getFluid());
         }
     }
 }

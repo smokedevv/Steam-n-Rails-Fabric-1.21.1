@@ -18,6 +18,7 @@
 
 package com.railwayteam.railways.content.semaphore;
 
+import net.minecraft.world.ItemInteractionResult;
 import com.railwayteam.railways.config.CRConfigs;
 import com.railwayteam.railways.registry.CRBlockEntities;
 import com.railwayteam.railways.registry.CRBlocks;
@@ -56,6 +57,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.function.Predicate;
 
 public class SemaphoreBlock extends HorizontalDirectionalBlock implements IBE<SemaphoreBlockEntity>, IWrenchable {
+    @Override
+    protected com.mojang.serialization.MapCodec<SemaphoreBlock> codec() {
+        return simpleCodec(SemaphoreBlock::new);
+    }
+
 
     public static final int placementHelperId = PlacementHelpers.register(new PlacementHelper());
     public static final int girderPlacementHelperId = PlacementHelpers.register(new GirderPlacementHelper());
@@ -73,7 +79,7 @@ public class SemaphoreBlock extends HorizontalDirectionalBlock implements IBE<Se
     }
     @SuppressWarnings("deprecation")
     @Override
-    public InteractionResult use(BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand,
+    public ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack usedStack, BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand,
                                  BlockHitResult ray) {
         ItemStack heldItem = player.getItemInHand(hand);
 
@@ -86,7 +92,7 @@ public class SemaphoreBlock extends HorizontalDirectionalBlock implements IBE<Se
         if (helper.matchesItem(itemInHand))
             return helper.getOffset(player, world, state, pos, ray)
                             .placeInWorld(world, (BlockItem) itemInHand.getItem(), player, hand, ray);
-        return InteractionResult.PASS;
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {

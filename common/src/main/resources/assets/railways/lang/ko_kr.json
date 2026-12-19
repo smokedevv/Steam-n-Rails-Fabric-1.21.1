@@ -1,4 +1,5 @@
 {
+  "railways.train.split_from": "%s에서 분리됨",
   "advancement.railways.root": "Steam 'n' Rails 시작하기",
   "advancement.railways.root.desc": "기차가 도착했습니다",
   "advancement.railways.strange_tea": "이건 얼그레이가 아니잖아",

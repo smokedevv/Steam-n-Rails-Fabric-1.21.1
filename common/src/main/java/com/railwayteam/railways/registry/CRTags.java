@@ -60,6 +60,7 @@ public class CRTags {
     SEMAPHORE_POLES,
     TRACK_CASING_BLACKLIST(MOD, MOD.optionalDefault,false),
     TRACK_CASING_WHITELIST(MOD),
+    CONDUCTOR_USABLE(MOD, MOD.optionalDefault, false),
     CONDUCTOR_SPY_USABLE(MOD, MOD.optionalDefault,false), // so other mods / datapacks can make more blocks usable for conductor spies
     LOCOMETAL,
     LOCOMETAL_BOILERS,
@@ -87,7 +88,7 @@ public class CRTags {
     }
 
     AllBlockTags(NameSpace namespace, String path, boolean optional, boolean alwaysDatagen) {
-      ResourceLocation id = new ResourceLocation(namespace.id, path == null ? Lang.asId(name()) : path);
+      ResourceLocation id = ResourceLocation.fromNamespaceAndPath(namespace.id, path == null ? Lang.asId(name()) : path);
       if (optional) {
         tag = optionalTag(BuiltInRegistries.BLOCK, id);
       } else {
@@ -154,7 +155,7 @@ public class CRTags {
     }
 
     AllItemTags(NameSpace namespace, String path, boolean optional, boolean alwaysDatagen) {
-      ResourceLocation id = new ResourceLocation(namespace.id, path == null ? Lang.asId(name()) : path);
+      ResourceLocation id = ResourceLocation.fromNamespaceAndPath(namespace.id, path == null ? Lang.asId(name()) : path);
       if (optional) {
         tag = optionalTag(BuiltInRegistries.ITEM, id);
       } else {

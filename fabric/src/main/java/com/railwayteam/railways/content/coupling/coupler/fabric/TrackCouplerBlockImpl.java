@@ -19,8 +19,6 @@
 package com.railwayteam.railways.content.coupling.coupler.fabric;
 
 import com.railwayteam.railways.content.coupling.coupler.TrackCouplerBlock;
-import io.github.fabricators_of_create.porting_lib.block.ConnectableRedstoneBlock;
-import io.github.fabricators_of_create.porting_lib.block.WeakPowerCheckingBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
@@ -28,7 +26,7 @@ import net.minecraft.world.level.SignalGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-public class TrackCouplerBlockImpl extends TrackCouplerBlock implements ConnectableRedstoneBlock, WeakPowerCheckingBlock {
+public class TrackCouplerBlockImpl extends TrackCouplerBlock {
 	protected TrackCouplerBlockImpl(Properties pProperties) {
 		super(pProperties);
 	}

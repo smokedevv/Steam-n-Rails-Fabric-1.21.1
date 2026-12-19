@@ -23,6 +23,9 @@ import com.railwayteam.railways.Railways;
 import com.railwayteam.railways.RailwaysClient;
 import com.railwayteam.railways.content.conductor.fabric.ConductorCapItemRenderer;
 import com.railwayteam.railways.fabric.events.ClientEventsFabric;
+import com.simibubi.create.foundation.item.ItemDescription;
+import com.simibubi.create.content.trains.track.TrackBlockItem;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
@@ -41,9 +44,37 @@ import java.util.function.Supplier;
 public class RailwaysClientImpl implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
+		RailwayObjModels.register();
 		RailwaysClient.init();
+		BuiltInRegistries.ITEM.forEach(item -> {
+			var id = BuiltInRegistries.ITEM.getKey(item);
+			if (!Railways.MOD_ID.equals(id.getNamespace())) return;
+			String group = descriptionGroup(id.getPath(), item instanceof TrackBlockItem);
+			if (group != null) ItemDescription.useKey(item, "railways.description." + group);
+		});
 		ClientEventsFabric.init();
 		ConductorCapItemRenderer.register();
+	}
+
+	// Share functional descriptions across colours and track materials.
+	private static String descriptionGroup(String path, boolean track) {
+		if (path.startsWith("track_incomplete_") || path.endsWith("_incomplete_conductor_cap")) return "assembly";
+		if (path.equals("track_monorail")) return "monorail";
+		if (track && !path.equals("track_phantom")) {
+			if (path.endsWith("_wide")) return "wide";
+			if (path.endsWith("_narrow")) return "narrow";
+			return "track";
+		}
+		if (path.equals("empty_paint_pitcher")) return "empty_pitcher";
+		if (path.equals("paint_brush") || path.endsWith("_paint_pitcher")) return "painting";
+		if (path.contains("hazard_stripes_")) return "hazard";
+		if (path.endsWith("_wrapped_locometal")) return "wrapped";
+		if (path.endsWith("_locometal_door")) return "door";
+		if (path.endsWith("locometal_trapdoor")) return "trapdoor";
+		if (path.endsWith("locometal_flywheel")) return "flywheel";
+		if (path.endsWith("locometal_end_ladder") || path.endsWith("locometal_rung_ladder")) return "ladder";
+		if (path.equals("smokestack_diesel")) return "diesel";
+		return null;
 	}
 
 	@SuppressWarnings({"unchecked", "rawtypes"}) // jank!

@@ -102,7 +102,7 @@ public abstract class PaintPitcherItem extends Item {
     }
 
     public static void usePaint(Player player, InteractionHand hand) {
-        if (player.level.isClientSide) return;
+        if (player.level().isClientSide) return;
         if (player.getAbilities().instabuild) return;
 
         ItemStack stack = player.getItemInHand(hand);
@@ -123,14 +123,15 @@ public abstract class PaintPitcherItem extends Item {
             throw new IllegalArgumentException("Levels must be between 1 and " + MAX_LEVELS);
         }
 
-        var tag = stack.getOrCreateTag();
+        var tag = ItemUtils.copyCustomData(stack);
         tag.putInt("FillLevel", levels);
+        ItemUtils.setCustomData(stack, tag);
     }
 
     public int getLevels(ItemStack stack) {
         if (!(stack.getItem() instanceof PaintPitcherItem)) return 0;
 
-        var tag = stack.getTag();
+        var tag = ItemUtils.readCustomData(stack);
         if (tag == null || !tag.contains("FillLevel", Tag.TAG_INT))
             return MAX_LEVELS;
 
@@ -146,7 +147,9 @@ public abstract class PaintPitcherItem extends Item {
         if (levels == 0) {
             ItemStack stack = CRItems.EMPTY_PAINT_PITCHER.asStack();
             copyStackData(base, stack);
-            stack.removeTagKey("FillLevel");
+            var tag = ItemUtils.copyCustomData(stack);
+            tag.remove("FillLevel");
+            ItemUtils.setCustomData(stack, tag);
             return stack;
         } else {
             ItemStack stack = new ItemStack(this);
@@ -158,7 +161,9 @@ public abstract class PaintPitcherItem extends Item {
 
     public void setFillInPlace(ItemStack stack, int levels) {
         if (levels <= 0) {
-            stack.removeTagKey("FillLevel");
+            var tag = ItemUtils.copyCustomData(stack);
+            tag.remove("FillLevel");
+            ItemUtils.setCustomData(stack, tag);
             ((ItemStackDuck) (Object) stack).railways$setItem(CRItems.EMPTY_PAINT_PITCHER.get());
         } else {
             ((ItemStackDuck) (Object) stack).railways$setItem(this);
@@ -167,7 +172,7 @@ public abstract class PaintPitcherItem extends Item {
     }
 
     @Override
-    public int getUseDuration(ItemStack stack) {
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
         return 42;
     }
 
@@ -209,7 +214,7 @@ public abstract class PaintPitcherItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltipComponents, TooltipFlag isAdvanced) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag isAdvanced) {
         int levels = getLevels(stack);
         tooltipComponents.add(Component.translatable("item.railways.paint_pitcher.paint_level", levels, MAX_LEVELS));
     }

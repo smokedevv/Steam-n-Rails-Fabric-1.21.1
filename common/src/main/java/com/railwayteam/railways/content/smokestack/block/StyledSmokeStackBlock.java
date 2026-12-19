@@ -58,7 +58,7 @@ public class StyledSmokeStackBlock extends SmokeStackBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
+    public ItemStack getCloneItemStack(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState state) {
         return cycleGroup.get().get(state.getValue(STYLE)).asStack();
     }
 }

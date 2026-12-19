@@ -21,7 +21,7 @@ package com.railwayteam.railways.util.packet;
 import com.railwayteam.railways.content.cycle_menu.TagCycleHandlerServer;
 import com.railwayteam.railways.multiloader.C2SPacket;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 
@@ -32,12 +32,12 @@ public class TagCycleSelectionPacket implements C2SPacket {
         this.target = target;
     }
 
-    public TagCycleSelectionPacket(FriendlyByteBuf buf) {
+    public TagCycleSelectionPacket(RegistryFriendlyByteBuf buf) {
         target = BuiltInRegistries.ITEM.get(buf.readResourceLocation());
     }
 
     @Override
-    public void write(FriendlyByteBuf buffer) {
+    public void write(RegistryFriendlyByteBuf buffer) {
         buffer.writeResourceLocation(BuiltInRegistries.ITEM.getKey(target));
     }
 
