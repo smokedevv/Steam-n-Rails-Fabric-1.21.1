@@ -6,6 +6,8 @@ This unofficial port by **smokedev1** is based on [Railway](https://github.com/L
 
 Use Java 21 and Minecraft 1.21.1 with the [unofficial Create Fabric port](https://github.com/ledokua/Create-1.21.1-fabric-unofficial). Tested with Create 6.0.11-fabric.22 and .23. Install the release JAR alongside Create and its dependencies. Back up existing worlds before testing.
 
+Starting with port.2, the client includes Flywheel 1.0.6-44. Ponderer Lib 0.1.4 bundles an older Flywheel that can crash Create when rendering curved tracks. Remove any standalone Flywheel 1.0.4 JAR when upgrading. Keep Ponder or its provider installed.
+
 Build with `./gradlew -p port :fabric:build` after publishing the pinned Create dependency to Maven Local as described in the build notes. The original root build and Forge files below are for the older upstream project.
 
 ## Upstream project

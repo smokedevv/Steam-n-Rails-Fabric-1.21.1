@@ -4,6 +4,7 @@ sourceSets.main.resources {
     exclude '.cache/**', 'assets/create/**', '**/*.bbmodel', '**/TODO.txt'
 }
 def info = tasks.register('generateBuildInfo', Copy) {
+    inputs.property('modVersion', project.version.toString())
     from 'src/main/java-templates'
     into layout.buildDirectory.dir('generated/buildInfo')
     rename { it.replace('.peb','') }

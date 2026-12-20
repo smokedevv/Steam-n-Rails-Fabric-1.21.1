@@ -39,6 +39,9 @@
     "fabric-api": ">=${fabric_api_version}",
     "create": "${create_fabric_version_range}"
   },
+  "breaks": {
+    "flywheel": "<1.0.6"
+  },
   "accessWidener": "railways.accesswidener",
   "custom": {
     "railways:port_author": "smokedev1",

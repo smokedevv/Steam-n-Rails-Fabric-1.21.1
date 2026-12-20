@@ -6,6 +6,8 @@
 
 ## Локальна збірка
 
+Починаючи з port.2, клієнтський Flywheel 1.0.6-44 входить до JAR. Якщо в теці mods є окремий Flywheel 1.0.4, приберіть його перед запуском. Ponderer Lib 0.1.4 можна залишити для Ponder. У його вбудованому Flywheel 1.0.4 відсутній клас `BlockMaterialFunction`, який Create використовує для відображення кривих колій.
+
 Потрібна Java 21. Для компіляції використовується [Create 6.0.11-fabric.22](https://github.com/ledokua/Create-1.21.1-fabric-unofficial/tree/a5f02edab422696114aa23132b3a8cd1bbaf717c).
 На клієнті також перевірено Create 6.0.11-fabric.23 з Fabric Loader 0.20.1. Виправлено [збій запуску](https://mclo.gs/BJTDOsD) у MixinTrain та сумісність обробників завантаження потягів і рендерингу вагонів з обома версіями.
 

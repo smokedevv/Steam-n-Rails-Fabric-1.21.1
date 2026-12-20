@@ -16,8 +16,10 @@ dependencies {
     modCompileOnly('dev.emi:emi-fabric:1.1.24+1.21.1:api') { transitive = false }
     modImplementation('com.github.Chocohead:Fabric-ASM:v2.3') { transitive = false }
     include 'com.github.Chocohead:Fabric-ASM:v2.3'
+    include "dev.engine-room.flywheel:flywheel-fabric-1.21.1:$flywheel_version"
 }
 processResources {
+    inputs.property('modVersion', project.version.toString())
     from '../common/src/main/resources/railways.accesswidener'
     from '../common/src/main/resources/railways-common.mixins.json'
 
@@ -53,6 +55,7 @@ def verifyPort = tasks.register('verifyPortJar') {
             }
             if (names.size() != names.toSet().size()) throw new GradleException('Duplicate jar entries')
             def metadata = json('fabric.mod.json')
+            assert metadata.version == project.version.toString()
             assert metadata.depends.minecraft == '1.21.1'
             assert metadata.custom['railways:port_author'] == 'smokedev1'
             required(metadata.accessWidener)
@@ -66,6 +69,17 @@ def verifyPort = tasks.register('verifyPortJar') {
             }
             assert metadata.jars?.any { it.file.toLowerCase().contains('fabric-asm') }
             metadata.jars.each { required(it.file) }
+            def flywheel = metadata.jars.find { it.file.contains('flywheel-fabric') }
+            assert flywheel
+            zip.getInputStream(required(flywheel.file)).withCloseable { stream ->
+                new java.util.zip.ZipInputStream(stream).withCloseable { nested ->
+                    def entry
+                    while ((entry = nested.nextEntry) != null) {
+                        if (entry.name == 'dev/engine_room/flywheel/lib/model/baked/BlockMaterialFunction.class') break
+                    }
+                    assert entry != null : 'Create needs BlockMaterialFunction to render curved tracks'
+                }
+            }
             assert !names.any { it ==~ /data\/railways\/(recipes|loot_tables|advancements)\/.+/ }
             required('data/railways/loot_table/entities/conductor.json')
             required('LICENSE')
